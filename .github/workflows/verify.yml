@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}
+  group: verify-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
@@ -83,13 +83,22 @@ jobs:
       - name: Install verified Flutter SDK
         run: python3 scripts/install_flutter_ci.py --destination "${{ runner.temp }}/transfer-sdk"
       - name: Inspect Xcode toolchain
-        run: xcodebuild -version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Resolve locked dependencies
         working-directory: apps/file_transfer
         run: flutter --no-version-check pub get --enforce-lockfile
       - name: Compile iOS without signing
         working-directory: apps/file_transfer
-        run: flutter --no-version-check build ios --release --no-codesign --no-pub
+        run: |
+          flutter --no-version-check build ios --release --no-codesign --no-pub
+          app=build/ios/iphoneos/Runner.app
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist"
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$app/Info.plist")
+          echo "Built with $sdk"
+          [[ "$sdk" =~ ^iphoneos([0-9]+) ]] && (( BASH_REMATCH[1] >= 26 ))
 
   ios_screenshots:
     if: github.event_name == 'workflow_dispatch' && inputs.ios_screenshots

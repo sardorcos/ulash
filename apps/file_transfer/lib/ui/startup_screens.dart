@@ -35,13 +35,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  Future<void> _goTo(int page) => _pages.animateToPage(
-    page,
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 280),
-    curve: Curves.easeOutCubic,
-  );
+  Future<void> _goTo(int page) async {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(page);
+      return;
+    }
+    await _pages.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   Future<void> _next() async {
     if (_finishing) return;

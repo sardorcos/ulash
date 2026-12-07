@@ -37,6 +37,15 @@ class TestController extends AppController {
   @override
   StorageOverview? storageOverview;
 
+  @override
+  bool needsOnboarding = false;
+
+  @override
+  Future<void> completeOnboarding() async {
+    needsOnboarding = false;
+    notifyListeners();
+  }
+
   int chooseCount = 0;
   String? sentPeer;
   String? pairedText;
@@ -241,6 +250,35 @@ void main() {
     }
   });
 
+  testWidgets('first run works with reduced motion and 200% text', (
+    tester,
+  ) async {
+    await setSize(tester, const Size(360, 640));
+    final dispatcher = tester.platformDispatcher;
+    dispatcher.textScaleFactorTestValue = 2;
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    addTearDown(dispatcher.clearTextScaleFactorTestValue);
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    final controller = TestController()..needsOnboarding = true;
+    await tester.pumpWidget(FileTransferApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    final skip = find.byKey(const Key('onboarding-skip'));
+    expect(tester.getSize(skip).shortestSide, greaterThanOrEqualTo(44));
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    expect(find.text('Разрешите доступ к локальной сети'), findsOneWidget);
+    expect(controller.needsOnboarding, isTrue);
+    final next = find.byKey(const Key('onboarding-next'));
+    expect(tester.getSize(next).shortestSide, greaterThanOrEqualTo(44));
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(controller.needsOnboarding, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sending needs a prepared source and a trusted available peer', (
     tester,
   ) async {
@@ -411,7 +449,12 @@ void main() {
     final expectedCenter = tester.getCenter(share);
     await tester.tap(share);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('received-file-first')));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Первый.pdf'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(controller.sharedFile, (
       'package',
