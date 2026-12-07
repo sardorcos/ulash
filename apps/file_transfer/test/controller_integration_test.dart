@@ -127,6 +127,10 @@ Future<void> verifyRealTransfer(
   );
   final a = sender.controller;
   final b = receiver.controller;
+  // On mobile the UI label explains export rather than exposing a sandbox path.
+  final receivedDirectory = Directory(
+    p.join(receiver.root.path, 'file-transfer-v1', 'inbox', 'received'),
+  );
   try {
     expect(a.peers, isEmpty);
     expect(b.peers, isEmpty);
@@ -189,7 +193,7 @@ Future<void> verifyRealTransfer(
     expect(b.transfers.single.transferredBytes, 0);
     expect(b.transfers.single.canOpen, isFalse);
     expect(
-      await Directory(b.saveLocationLabel)
+      await receivedDirectory
           .list(recursive: true)
           .where((entry) => entry is File)
           .toList(),
@@ -210,7 +214,7 @@ Future<void> verifyRealTransfer(
     expect(b.transfers.single.transferredBytes, total);
     expect(b.transfers.single.canOpen, isTrue);
     expect(b.pendingTransfers, isEmpty);
-    final files = await Directory(b.saveLocationLabel)
+    final files = await receivedDirectory
         .list(recursive: true, followLinks: false)
         .where((entry) => entry is File)
         .cast<File>()
