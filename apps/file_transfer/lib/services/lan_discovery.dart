@@ -10,11 +10,17 @@ class DiscoveredEndpoint {
     required this.name,
     required this.endpoint,
     required this.platform,
+    this.alternatives = const [],
   });
   final String instanceId;
   final String name;
   final Uri endpoint;
   final String platform;
+  final List<Uri> alternatives;
+  Iterable<Uri> get endpoints sync* {
+    yield endpoint;
+    yield* alternatives;
+  }
 }
 
 /// Bonjour/NSD is an untrusted address hint. Authentication is exclusively the
@@ -69,22 +75,20 @@ class LanDiscovery {
           if (id == null || id.length > 128 || service.name.length > 256) {
             return;
           }
-          // Alpha listens on IPv4. Do not advertise an untested IPv6 fallback.
-          final address = service.hostAddresses.where((address) {
-            final ip = InternetAddress.tryParse(address);
-            return ip != null &&
-                ip.type == InternetAddressType.IPv4 &&
-                !ip.isLoopback &&
-                ip.address != '0.0.0.0';
-          }).firstOrNull;
-          if (address == null ||
+          final addresses = discoveryAddresses(service.hostAddresses);
+          if (addresses.isEmpty ||
               (_found.length >= 64 && !_found.containsKey(id))) {
             return;
           }
+          final endpoints = [
+            for (final address in invitationAddresses(addresses).take(4))
+              Uri(scheme: 'https', host: address, port: service.port),
+          ];
           _found[id] = DiscoveredEndpoint(
             instanceId: id,
             name: service.name,
-            endpoint: Uri(scheme: 'https', host: address, port: service.port),
+            endpoint: endpoints.first,
+            alternatives: endpoints.skip(1).toList(),
             platform: service.attributes['os'] ?? 'unknown',
           );
           _emit();
@@ -122,9 +126,10 @@ class LanDiscovery {
   }
 }
 
-Future<List<String>> localIpv4Addresses() async {
+Future<List<String>> localLanAddresses() async {
   final interfaces = await NetworkInterface.list(
-    type: InternetAddressType.IPv4,
+    type: InternetAddressType.any,
+    includeLinkLocal: true,
     includeLoopback: false,
   );
   return rankLanAddresses([
@@ -134,10 +139,59 @@ Future<List<String>> localIpv4Addresses() async {
   ]);
 }
 
-/// Orders candidate (interface, IPv4) pairs so that the address most likely
-/// reachable by another device on the same Wi-Fi/Ethernet comes first.
-/// Virtual adapters (VPN, Hyper-V/WSL, Docker, VM bridges) and link-local
-/// addresses are excluded; private LAN ranges on Wi-Fi/Ethernet win.
+/// Scope identifiers belong to the interface on the machine that uses them.
+/// Bonjour/NSD can provide one, but invitations and stored origins carry only
+/// the address. The TLS connector resolves the scope on the receiving machine.
+InternetAddress? _lanAddress(String text) {
+  final ip = InternetAddress.tryParse(text.split('%').first);
+  if (ip == null ||
+      ip.isLoopback ||
+      ip.isMulticast ||
+      ip == InternetAddress.anyIPv4 ||
+      ip == InternetAddress.anyIPv6 ||
+      (ip.type == InternetAddressType.IPv4 && ip.isLinkLocal)) {
+    return null;
+  }
+  // A mapped address duplicates an IPv4 candidate and never provides an
+  // independent route on an IPv6-only LAN.
+  final bytes = ip.rawAddress;
+  if (ip.type == InternetAddressType.IPv6 &&
+      bytes.take(10).every((byte) => byte == 0) &&
+      bytes[10] == 0xff &&
+      bytes[11] == 0xff) {
+    return null;
+  }
+  return ip;
+}
+
+int _addressFamilyOrder(InternetAddress ip) =>
+    ip.type == InternetAddressType.IPv4 ? 0 : (ip.isLinkLocal ? 2 : 1);
+
+List<String> discoveryAddresses(Iterable<String> raw) {
+  final unique = raw.map(_lanAddress).nonNulls.toSet();
+  return [
+    for (var family = 0; family < 3; family++)
+      for (final address in unique)
+        if (_addressFamilyOrder(address) == family) address.address,
+  ];
+}
+
+/// Keeps the best IPv4 route for older peers and, within the invitation's
+/// address limit, preserves both routable and link-local IPv6 alternatives.
+Iterable<String> invitationAddresses(List<String> ranked) sync* {
+  final bestByFamily = <int, String>{};
+  for (final address in ranked) {
+    bestByFamily.putIfAbsent(
+      _addressFamilyOrder(InternetAddress(address)),
+      () => address,
+    );
+  }
+  yield* bestByFamily.values;
+  yield* ranked.where((address) => !bestByFamily.containsValue(address));
+}
+
+/// Orders LAN addresses by family and interface. Virtual adapters are
+/// excluded and routable IPv6 addresses precede IPv6 link-local addresses.
 List<String> rankLanAddresses(List<(String, String)> candidates) {
   final excluded = RegExp(
     r'^(tun|tap|utun|ipsec|ppp|rmnet|pdp|ccmni|lo|docker|br-|veth|virbr|vmnet|'
@@ -153,6 +207,7 @@ List<String> rankLanAddresses(List<(String, String)> candidates) {
     final bytes = ip.rawAddress;
     var value = 0;
     if (preferred.hasMatch(name)) value += 100;
+    if (ip.type == InternetAddressType.IPv6) return value;
     if (bytes[0] == 192 && bytes[1] == 168) value += 40;
     if (bytes[0] == 10) value += 30;
     if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) value += 20;
@@ -163,21 +218,18 @@ List<String> rankLanAddresses(List<(String, String)> candidates) {
 
   final scored = <String, int>{};
   for (final (name, text) in candidates) {
-    final ip = InternetAddress.tryParse(text);
-    if (ip == null ||
-        ip.type != InternetAddressType.IPv4 ||
-        ip.isLoopback ||
-        ip.isLinkLocal ||
-        ip.address == '0.0.0.0' ||
-        excluded.hasMatch(name)) {
-      continue;
-    }
+    final ip = _lanAddress(text);
+    if (ip == null || excluded.hasMatch(name)) continue;
     final value = score(name, ip);
     if (!scored.containsKey(ip.address) || scored[ip.address]! < value) {
       scored[ip.address] = value;
     }
   }
   final ordered = scored.keys.toList()
-    ..sort((a, b) => scored[b]!.compareTo(scored[a]!));
+    ..sort((a, b) {
+      final family = _addressFamilyOrder(InternetAddress(a))
+          .compareTo(_addressFamilyOrder(InternetAddress(b)));
+      return family == 0 ? scored[b]!.compareTo(scored[a]!) : family;
+    });
   return ordered;
 }

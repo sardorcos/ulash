@@ -24,7 +24,7 @@ import 'package:uuid/uuid.dart';
 Future<void> main(List<String> arguments) async {
   if (arguments.contains('--help')) {
     stdout.writeln(
-      'dart run bin/loopback_probe.dart [--mib 16] [--output /empty/directory]',
+      'dart run bin/loopback_probe.dart [--mib 16] [--output /empty/directory] [--ipv6 | --ipv6-link-local]',
     );
     stdout.writeln(
       'Size: 8–10240 MiB. Files and result.json are retained for independent verification.',
@@ -33,7 +33,11 @@ Future<void> main(List<String> arguments) async {
   }
   try {
     final configuration = _parseArguments(arguments);
-    final result = await _run(configuration.$1, configuration.$2);
+    final result = await _run(
+      configuration.$1,
+      configuration.$2,
+      configuration.$3,
+    );
     stdout.writeln(const JsonEncoder.withIndent('  ').convert(result));
   } catch (error, trace) {
     final code = error is NetworkException
@@ -50,11 +54,19 @@ Future<void> main(List<String> arguments) async {
   }
 }
 
-(int, String?) _parseArguments(List<String> args) {
+(int, String?, String) _parseArguments(List<String> args) {
   var mib = 16;
   String? output;
+  var family = 'ipv4';
   for (var index = 0; index < args.length; index++) {
     final argument = args[index];
+    if (argument == '--ipv6' || argument == '--ipv6-link-local') {
+      if (family != 'ipv4') {
+        throw const FormatException('Choose one IPv6 mode');
+      }
+      family = argument.substring(2);
+      continue;
+    }
     if ((argument != '--mib' && argument != '--output') ||
         index + 1 >= args.length) {
       throw const FormatException('Expected --mib N or --output DIRECTORY');
@@ -69,10 +81,35 @@ Future<void> main(List<String> arguments) async {
   if (mib < 8 || mib > 10240) {
     throw const FormatException('Probe size must be 8–10240 MiB');
   }
-  return (mib, output);
+  return (mib, output, family);
 }
 
-Future<Map<String, dynamic>> _run(int mib, String? outputPath) async {
+Future<Map<String, dynamic>> _run(
+  int mib,
+  String? outputPath,
+  String family,
+) async {
+  final bindAddress = switch (family) {
+    'ipv6-link-local' => InternetAddress.anyIPv6,
+    'ipv6' => InternetAddress.loopbackIPv6,
+    _ => InternetAddress.loopbackIPv4,
+  };
+  String? advertised;
+  if (family == 'ipv6-link-local') {
+    final interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv6,
+      includeLinkLocal: true,
+    );
+    final local = interfaces
+        .expand((interface) => interface.addresses)
+        .where((ip) => ip.isLinkLocal)
+        .firstOrNull;
+    if (local == null) throw StateError('No IPv6 link-local interface');
+    advertised = local.address.split('%').first;
+  }
+  Uri advertisedEndpoint(Uri endpoint) =>
+      advertised == null ? endpoint : endpoint.replace(host: advertised);
+
   const oneMiB = 1024 * 1024;
   const checkpoint = 4 * oneMiB;
   final output = outputPath == null
@@ -145,12 +182,12 @@ Future<Map<String, dynamic>> _run(int mib, String? outputPath) async {
       peers: receiverPeers,
       inbox: inbox,
     );
-    var endpoint = await host.start();
+    var endpoint = advertisedEndpoint(await host.start(address: bindAddress));
     client = CoreClient(
       endpoint: endpoint,
       serverPin: receiverIdentity.serverPin,
     );
-    final invitation = host.createInvite();
+    final invitation = host.createInvite(hostAddress: advertised);
     final pending = await client.requestPairing(
       invitation,
       identity: senderIdentity,
@@ -262,7 +299,7 @@ Future<Map<String, dynamic>> _run(int mib, String? outputPath) async {
       peers: receiverPeers,
       inbox: inbox,
     );
-    endpoint = await host.start();
+    endpoint = advertisedEndpoint(await host.start(address: bindAddress));
     client = CoreClient.forPeer(peer, endpoint: endpoint);
     final recovered = await client.headFile(transfer.id, fileId);
     if (recovered.offset != beforeRestart) {
@@ -310,6 +347,7 @@ Future<Map<String, dynamic>> _run(int mib, String? outputPath) async {
     }
     final result = <String, dynamic>{
       'status': 'passed',
+      'address_family': family,
       'mode': 'foreground HTTPS push with receiver restart and resume',
       'source_path': source.absolute.path,
       'sink_path': sink.absolute.path,

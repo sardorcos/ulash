@@ -56,7 +56,12 @@ class _Harness {
   int addressLookups = 0;
   bool closed = false;
 
-  static Future<_Harness> create(String name) async {
+  static Future<_Harness> create(
+    String name, {
+    InternetAddress? address,
+    InternetAddress? bindAddress,
+  }) async {
+    address ??= InternetAddress.loopbackIPv4;
     final root = await Directory.systemTemp.createTemp('transfer-app-');
     final result = _Harness(root, core.MemorySecretStore());
     result.controller = TransferAppController(
@@ -68,9 +73,9 @@ class _Harness {
           result.addressLookups++;
           // Makes overlapping lifecycle starts observable without mocking TLS.
           await Future<void>.delayed(const Duration(milliseconds: 10));
-          return ['127.0.0.1'];
+          return [address!.address];
         },
-        listenAddress: InternetAddress.loopbackIPv4,
+        listenAddress: bindAddress ?? address,
         listenPort: 0,
         initialDeviceName: name,
         mobileLifecycle: true,
@@ -106,119 +111,142 @@ class _Harness {
   }
 }
 
+Future<void> verifyRealTransfer(
+  InternetAddress address, {
+  InternetAddress? bindAddress,
+}) => _realNetwork(() async {
+  final sender = await _Harness.create(
+    'Controller A',
+    address: address,
+    bindAddress: bindAddress,
+  );
+  final receiver = await _Harness.create(
+    'Controller B',
+    address: address,
+    bindAddress: bindAddress,
+  );
+  final a = sender.controller;
+  final b = receiver.controller;
+  try {
+    expect(a.peers, isEmpty);
+    expect(b.peers, isEmpty);
+    expect(a.transfers, isEmpty);
+    expect(b.transfers, isEmpty);
+    await b.createInvitation();
+    expect(b.errorMessage, isNull);
+    final invitation = b.invitation!.payload;
+    expect(core.PairingInvite.parse(invitation).endpoint.host, address.address);
+    final pairing = a.pairFromText(invitation);
+    await _waitUntil(
+      () => b.pendingPairings.isNotEmpty,
+      reason: 'real peer pairing request reaches the receiver',
+    );
+    expect(a.peers.where((peer) => peer.isTrusted), isEmpty);
+    expect(b.peers.where((peer) => peer.isTrusted), isEmpty);
+    await b.respondToPairing(b.pendingPairings.single.id, true);
+    await pairing;
+    expect(a.errorMessage, isNull);
+    await _waitUntil(
+      () =>
+          a.peers.any((peer) => peer.isTrusted && peer.isOnline) &&
+          b.peers.any((peer) => peer.isTrusted),
+      reason: 'explicit approval completes mutual pairing',
+    );
+    final peer = a.peers.singleWhere((peer) => peer.isTrusted);
+
+    final payload = Uint8List(2 * 1024 * 1024 + 37);
+    for (var index = 0; index < payload.length; index++) {
+      payload[index] = (index * 31 + 7) & 255;
+    }
+    final contents = <String, List<int>>{
+      'binary.dat': payload,
+      'Документ.txt': utf8.encode('Реальная передача файла через TLS.\n'),
+    };
+    final sources = <File>[];
+    for (final entry in contents.entries) {
+      final source = File(p.join(sender.root.path, entry.key));
+      await source.writeAsBytes(entry.value, flush: true);
+      sources.add(source);
+    }
+    await a.addSourcePaths(sources.map((source) => source.path).toList());
+    expect(a.errorMessage, isNull);
+    expect(a.selectedSources, hasLength(2));
+    expect(
+      a.selectedSources.every((source) => source.status == SourceStatus.ready),
+      isTrue,
+    );
+    // Preparation owns durable copies; later selection changes cannot alter bytes.
+    for (final source in sources) {
+      await source.delete();
+    }
+    await a.sendTo(peer.id);
+    expect(a.errorMessage, isNull);
+    await _waitUntil(
+      () => b.pendingTransfers.isNotEmpty,
+      reason: 'offer reaches the receiver before any accepted file',
+    );
+    expect(b.transfers.single.phase, TransferPhase.waitingForConsent);
+    expect(b.transfers.single.transferredBytes, 0);
+    expect(b.transfers.single.canOpen, isFalse);
+    expect(
+      await Directory(b.saveLocationLabel)
+          .list(recursive: true)
+          .where((entry) => entry is File)
+          .toList(),
+      isEmpty,
+    );
+    await b.respondToTransfer(b.pendingTransfers.single.id, true);
+    await _waitUntil(
+      () =>
+          a.transfers.single.phase == TransferPhase.completed &&
+          b.transfers.single.phase == TransferPhase.completed,
+      reason: 'both controllers receive a committed and verified receipt',
+    );
+    final total = contents.values.fold<int>(
+      0,
+      (sum, bytes) => sum + bytes.length,
+    );
+    expect(a.transfers.single.transferredBytes, total);
+    expect(b.transfers.single.transferredBytes, total);
+    expect(b.transfers.single.canOpen, isTrue);
+    expect(b.pendingTransfers, isEmpty);
+    final files = await Directory(b.saveLocationLabel)
+        .list(recursive: true, followLinks: false)
+        .where((entry) => entry is File)
+        .cast<File>()
+        .toList();
+    expect(files, hasLength(contents.length));
+    for (final saved in files) {
+      final original = contents[p.basename(saved.path)];
+      expect(original, isNotNull);
+      final diskHash = await sha256.bind(saved.openRead()).first;
+      expect(diskHash.toString(), sha256.convert(original!).toString());
+    }
+    expect(b.transfers.single.receivedFiles, hasLength(2));
+  } finally {
+    await sender.close();
+    await receiver.close();
+  }
+});
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'two real controllers pair, require consent and commit exact file bytes',
-    () => _realNetwork(() async {
-      final sender = await _Harness.create('Controller A');
-      final receiver = await _Harness.create('Controller B');
-      final a = sender.controller;
-      final b = receiver.controller;
-      try {
-        expect(a.peers, isEmpty);
-        expect(b.peers, isEmpty);
-        expect(a.transfers, isEmpty);
-        expect(b.transfers, isEmpty);
-        await b.createInvitation();
-        expect(b.errorMessage, isNull);
-        final pairing = a.pairFromText(b.invitation!.payload);
-        await _waitUntil(
-          () => b.pendingPairings.isNotEmpty,
-          reason: 'real peer pairing request reaches the receiver',
-        );
-        expect(a.peers.where((peer) => peer.isTrusted), isEmpty);
-        expect(b.peers.where((peer) => peer.isTrusted), isEmpty);
-        await b.respondToPairing(b.pendingPairings.single.id, true);
-        await pairing;
-        expect(a.errorMessage, isNull);
-        await _waitUntil(
-          () =>
-              a.peers.any((peer) => peer.isTrusted && peer.isOnline) &&
-              b.peers.any((peer) => peer.isTrusted),
-          reason: 'explicit approval completes mutual pairing',
-        );
-        final peer = a.peers.singleWhere((peer) => peer.isTrusted);
-
-        final payload = Uint8List(2 * 1024 * 1024 + 37);
-        for (var index = 0; index < payload.length; index++) {
-          payload[index] = (index * 31 + 7) & 255;
-        }
-        final contents = <String, List<int>>{
-          'binary.dat': payload,
-          'Документ.txt': utf8.encode('Реальная передача файла через TLS.\n'),
-        };
-        final sources = <File>[];
-        for (final entry in contents.entries) {
-          final source = File(p.join(sender.root.path, entry.key));
-          await source.writeAsBytes(entry.value, flush: true);
-          sources.add(source);
-        }
-        await a.addSourcePaths(sources.map((source) => source.path).toList());
-        expect(a.errorMessage, isNull);
-        expect(a.selectedSources, hasLength(2));
-        expect(
-          a.selectedSources.every(
-            (source) => source.status == SourceStatus.ready,
-          ),
-          isTrue,
-        );
-        // Preparation owns durable copies; later selection changes cannot alter bytes.
-        for (final source in sources) {
-          await source.delete();
-        }
-        await a.sendTo(peer.id);
-        expect(a.errorMessage, isNull);
-        await _waitUntil(
-          () => b.pendingTransfers.isNotEmpty,
-          reason: 'offer reaches the receiver before any accepted file',
-        );
-        expect(b.transfers.single.phase, TransferPhase.waitingForConsent);
-        expect(b.transfers.single.transferredBytes, 0);
-        expect(b.transfers.single.canOpen, isFalse);
-        expect(
-          await Directory(b.saveLocationLabel)
-              .list(recursive: true)
-              .where((entry) => entry is File)
-              .toList(),
-          isEmpty,
-        );
-        await b.respondToTransfer(b.pendingTransfers.single.id, true);
-        await _waitUntil(
-          () =>
-              a.transfers.single.phase == TransferPhase.completed &&
-              b.transfers.single.phase == TransferPhase.completed,
-          reason: 'both controllers receive a committed and verified receipt',
-        );
-        final total = contents.values.fold<int>(
-          0,
-          (sum, bytes) => sum + bytes.length,
-        );
-        expect(a.transfers.single.transferredBytes, total);
-        expect(b.transfers.single.transferredBytes, total);
-        expect(b.transfers.single.canOpen, isTrue);
-        expect(b.pendingTransfers, isEmpty);
-        final files = await Directory(b.saveLocationLabel)
-            .list(recursive: true, followLinks: false)
-            .where((entry) => entry is File)
-            .cast<File>()
-            .toList();
-        expect(files, hasLength(contents.length));
-        for (final saved in files) {
-          final original = contents[p.basename(saved.path)];
-          expect(original, isNotNull);
-          final diskHash = await sha256.bind(saved.openRead()).first;
-          expect(diskHash.toString(), sha256.convert(original!).toString());
-        }
-        expect(b.transfers.single.receivedFiles, hasLength(2));
-      } finally {
-        await sender.close();
-        await receiver.close();
-      }
-    }),
-    timeout: const Timeout(Duration(seconds: 45)),
-  );
+  for (final (label, address, bindAddress) in [
+    ('IPv4', InternetAddress.loopbackIPv4, InternetAddress.loopbackIPv4),
+    ('IPv6', InternetAddress.loopbackIPv6, InternetAddress.loopbackIPv6),
+    (
+      'IPv4 on a dual-stack listener',
+      InternetAddress.loopbackIPv4,
+      InternetAddress.anyIPv6,
+    ),
+  ]) {
+    test(
+      '$label: real controllers pair, require consent and commit exact file bytes',
+      () => verifyRealTransfer(address, bindAddress: bindAddress),
+      timeout: const Timeout(Duration(seconds: 45)),
+    );
+  }
 
   test(
     'receive-off survives refresh and resume; parallel starts share one listener',

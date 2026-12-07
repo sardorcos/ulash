@@ -15,6 +15,11 @@ on:
         type: boolean
         required: false
         default: false
+      ios_ipv6:
+        description: Run the real IPv6 transfer regression on iOS Simulator (with build_ios)
+        type: boolean
+        required: false
+        default: false
       ios_screenshots:
         description: Capture first launch on iPhone 6.9 and iPad 13 before and after the App Store changes
         type: boolean
@@ -106,6 +111,26 @@ jobs:
           sdk=$(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$app/Info.plist")
           echo "Built with $sdk"
           [[ "$sdk" =~ ^iphoneos([0-9]+) ]] && (( BASH_REMATCH[1] >= 26 ))
+
+      - name: Transfer files over IPv6 in iOS Simulator
+        if: inputs.ios_ipv6
+        working-directory: apps/file_transfer
+        shell: bash
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          for devices in reversed(list(json.load(sys.stdin)["devices"].values())):
+              for device in devices:
+                  if re.fullmatch(r"iPhone (16|17) Pro Max", device["name"]):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No supported iPhone simulator is available")
+          ')
+          xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl bootstatus "$device" -b
+          flutter --no-version-check test --no-pub --reporter expanded \
+            -d "$device" integration_test/ipv6_transfer_test.dart
 
   ios_screenshots:
     if: github.event_name == 'workflow_dispatch' && inputs.ios_screenshots

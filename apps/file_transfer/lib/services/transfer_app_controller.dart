@@ -700,7 +700,9 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
         )
         .toList();
     for (final candidate in _discovered) {
-      if (trusted.any((peer) => peer.endpoint == candidate.endpoint)) continue;
+      if (trusted.any((peer) => candidate.endpoints.contains(peer.endpoint))) {
+        continue;
+      }
       result.add(
         PeerDevice(
           id: 'nearby:${candidate.instanceId}',
@@ -1554,7 +1556,9 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
     // Several ranked addresses: the scanner tries each, so a wrong first
     // guess (VPN, virtual adapter, hotspot) does not break pairing.
     final invite = _host!.createInvite(
-      hostAddresses: _addresses.take(core.PairingInvite.maxEndpoints).toList(),
+      hostAddresses: invitationAddresses(_addresses)
+          .take(core.PairingInvite.maxEndpoints)
+          .toList(),
     );
     _invitation = PairingInvitation(
       payload: invite.encode(),
@@ -1575,23 +1579,39 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
     core.CoreClient? client;
     try {
       _addresses = await _runtime.addresses();
-      final local = _host == null || _addresses.isEmpty
-          ? null
-          : Uri(scheme: 'https', host: _addresses.first, port: _host!.port);
       // Try each advertised address; only the pinned key authenticates.
       Object? lastError;
-      for (final endpoint in invite.endpoints) {
+      final localFamilies = _addresses
+          .map((host) => InternetAddress(host).type)
+          .toSet();
+      bool matchesLocalFamily(Uri endpoint) =>
+          localFamilies.contains(InternetAddress.tryParse(endpoint.host)?.type);
+      final candidates = [
+        ...invite.endpoints.where(matchesLocalFamily),
+        ...invite.endpoints.where((endpoint) => !matchesLocalFamily(endpoint)),
+      ];
+      for (final endpoint in candidates) {
         final candidate = core.CoreClient(
           endpoint: endpoint,
           serverPin: invite.serverPin,
         );
         _pairingClient = candidate;
         try {
+          final remote = InternetAddress.tryParse(endpoint.host);
+          final local =
+              _addresses.where((address) {
+                final ip = InternetAddress(address);
+                return ip.type == remote?.type &&
+                    ip.isLinkLocal == remote?.isLinkLocal;
+              }).firstOrNull ??
+              _addresses.firstOrNull;
           await candidate.requestPairing(
             invite,
             identity: _identity!,
             peers: _trusted!,
-            localEndpoint: local,
+            localEndpoint: _host == null || local == null
+                ? null
+                : Uri(scheme: 'https', host: local, port: _host!.port),
           );
           client = candidate;
           break;
@@ -1693,10 +1713,10 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
           if (peer.endpoint != null) peer.endpoint!,
           ..._discovered
               .where((item) => item.name == peer.displayName)
-              .map((item) => item.endpoint),
+              .expand((item) => item.endpoints),
           // Bonjour can suffix duplicate names. Try other bounded address hints
           // too; only the already pinned TLS key may authenticate the peer.
-          ..._discovered.map((item) => item.endpoint),
+          ..._discovered.expand((item) => item.endpoints),
         }.take(8);
         var reachable = false;
         for (final endpoint in candidates) {
@@ -1716,7 +1736,7 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
               await _trusted!.updateDisplayName(peer.peerId, name);
             }
             final found = _discovered
-                .where((item) => item.endpoint == endpoint)
+                .where((item) => item.endpoints.contains(endpoint))
                 .firstOrNull;
             if (found != null) {
               _platforms[peer.peerId] = _platformOf(found.platform);
