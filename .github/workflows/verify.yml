@@ -20,6 +20,13 @@ on:
         type: boolean
         required: false
         default: false
+      ios_screenshot_runner:
+        description: GitHub-hosted macOS runner for iOS Simulator screenshots
+        type: choice
+        options:
+          - macos-latest
+          - macos-26-intel
+        default: macos-latest
       build_windows:
         description: Also compile an unsigned Windows x64 release bundle
         type: boolean
@@ -30,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: verify-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.ios_screenshot_runner || 'macos-latest' }}
   cancel-in-progress: true
 
 env:
@@ -102,7 +109,7 @@ jobs:
 
   ios_screenshots:
     if: github.event_name == 'workflow_dispatch' && inputs.ios_screenshots
-    runs-on: macos-latest
+    runs-on: ${{ inputs.ios_screenshot_runner || 'macos-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
