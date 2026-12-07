@@ -5,24 +5,13 @@ set -euo pipefail
 output=${1:?Specify an output directory}
 mkdir -p "$output"
 flutter --no-version-check pub get --enforce-lockfile
-flutter --no-version-check build ios --simulator --debug --no-codesign --no-pub
+# Xcode signs Simulator bundles locally and supplies the app's Keychain
+# entitlements. Simulator signing does not use Apple distribution credentials.
+flutter --no-version-check build ios --simulator --debug --no-pub
 app=build/ios/iphonesimulator/Runner.app
 bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-# A simulator build still needs its own application identifier to use Keychain.
-# Ad-hoc signing here uses neither a development profile nor a distribution key.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-python3 - "$bundle_id" "$scratch/simulator.entitlements" <<'PYTHON'
-import plistlib
-import sys
-identifier = "ULASHSIM01." + sys.argv[1]
-with open(sys.argv[2], "wb") as entitlements:
-    plistlib.dump({
-        "application-identifier": identifier,
-        "keychain-access-groups": [identifier],
-    }, entitlements)
-PYTHON
-codesign --force --sign - --entitlements "$scratch/simulator.entitlements" "$app"
 
 cat > "$scratch/read-screen.swift" <<'SWIFT'
 import Foundation
@@ -66,7 +55,17 @@ sys.exit("No matching iOS simulator: " + pattern)
     --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active \
     --cellularBars 4 --batteryState discharging --batteryLevel 100
   xcrun simctl install "$device" "$app"
-  xcrun simctl launch "$device" "$bundle_id" -AppleLanguages '(en)' -AppleLocale en_US
+  for attempt in 1 2 3; do
+    if xcrun simctl launch "$device" "$bundle_id" -AppleLanguages '(en)' -AppleLocale en_US; then
+      break
+    fi
+    if [[ "$attempt" == 3 ]]; then
+      xcrun simctl spawn "$device" log show --last 2m --style compact \
+        --predicate "eventMessage CONTAINS '$bundle_id'" | tail -30
+      exit 1
+    fi
+    sleep 8
+  done
   local png="$output/$filename.png"
   local screen
   for attempt in 1 2 3 4; do

@@ -50,7 +50,7 @@ Ulash переносит файлы между вашими устройства
 • «Поделиться» и «Сохранить копию» для полученных файлов
 • Русский, узбекский и английский языки, светлая и тёмная темы
 
-Как это работает: откройте Ulash на двух устройствах в одной сети Wi-Fi, на принимающем покажите QR-код, на отправляющем отсканируйте его — и отправляйте файлы. Держите приложение открытым на обоих устройствах во время передачи.
+Как это работает: откройте Ulash на двух устройствах в одной сети Wi-Fi с IPv4 и без изоляции устройств, на принимающем покажите QR-код, на отправляющем отсканируйте его — и отправляйте файлы. Держите приложение открытым на обоих устройствах во время передачи.
 
 ---
 
@@ -75,6 +75,8 @@ Ulash fayllarni qurilmalaringiz orasida mahalliy tarmoq orqali to‘g‘ridan-to
 • Aloqa uzilsa, uzatish to‘xtagan joyidan davom etadi
 • Katta fayllar — har bir fayl 10 GB gacha
 • Rus, o‘zbek va ingliz tillari, yorug‘ va qorong‘i mavzu
+
+Ikkala qurilma IPv4 ishlaydigan va qurilmalar bir-biridan ajratilmagan bitta Wi-Fi tarmog‘ida boʻlishi kerak.
 
 ---
 
@@ -101,6 +103,8 @@ Ulash moves files between your own devices directly over your local network — 
 • Share or save received files anywhere
 • Russian, Uzbek and English, light and dark themes
 
+Both devices need to be on the same IPv4 Wi-Fi network with client isolation disabled.
+
 ---
 
 ## Что нового / What’s New
@@ -115,7 +119,7 @@ Ulash moves files between your own devices directly over your local network — 
 
 > Ulash transfers files directly between two of the user's own devices on the same Wi-Fi network. There is no account, server or login, so no demo credentials are needed.
 >
-> To test you need TWO devices on the same Wi-Fi network (for example two iPhones/iPads, or an iPhone plus an Android phone or a Windows PC running Ulash):
+> To test you need TWO devices on the same Wi-Fi network with IPv4 enabled and Wi-Fi client isolation disabled (for example two iPhones/iPads, or an iPhone plus an Android phone or a Windows PC running Ulash):
 > 1. Install Ulash on both devices and open it. Read the quick setup guide, tap “Get started”, and allow "Local Network" access when iOS asks (required to find the other device).
 > 2. On device B open the "Receive" tab and tap "Show invitation" — a QR code appears.
 > 3. On device A open "Devices" → "Scan QR" (or "Enter invitation" and paste the copied text) and scan the code.
