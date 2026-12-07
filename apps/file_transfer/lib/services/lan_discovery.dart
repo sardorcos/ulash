@@ -149,7 +149,8 @@ InternetAddress? _lanAddress(String text) {
       ip.isMulticast ||
       ip == InternetAddress.anyIPv4 ||
       ip == InternetAddress.anyIPv6 ||
-      (ip.type == InternetAddressType.IPv4 && ip.isLinkLocal)) {
+      (text.contains('%') &&
+          (ip.type != InternetAddressType.IPv6 || !ip.isLinkLocal))) {
     return null;
   }
   // A mapped address duplicates an IPv4 candidate and never provides an
@@ -219,7 +220,11 @@ List<String> rankLanAddresses(List<(String, String)> candidates) {
   final scored = <String, int>{};
   for (final (name, text) in candidates) {
     final ip = _lanAddress(text);
-    if (ip == null || excluded.hasMatch(name)) continue;
+    if (ip == null ||
+        excluded.hasMatch(name) ||
+        (ip.type == InternetAddressType.IPv4 && ip.isLinkLocal)) {
+      continue;
+    }
     final value = score(name, ip);
     if (!scored.containsKey(ip.address) || scored[ip.address]! < value) {
       scored[ip.address] = value;

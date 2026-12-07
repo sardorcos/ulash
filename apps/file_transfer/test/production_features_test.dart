@@ -176,6 +176,9 @@ void main() {
         ['192.168.1.4', 'fd12::4', 'fe80::4'],
       );
       expect(discoveryAddresses(['fe80::4%en0']), ['fe80::4']);
+      expect(discoveryAddresses(['169.254.2.4', '192.168.1.4%4']), [
+        '169.254.2.4',
+      ]);
     },
   );
 
