@@ -1,0 +1,33 @@
+# Проверка Ulash перед App Store
+
+Дата проверки: 7 декабря 2026 г. Репозиторий: `sardorcos/ulash`. База сравнения: `2567fdef96dc974ce611e1d75605e3295286847e` (`main`). Ревизия приложения: `2e3ee4a1f938abaab5eb63b8375ee69d0f92cea1`. Версия в исходниках: `1.0.0+2`.
+
+## Требования Apple
+
+| Требование | Результат проверки |
+|---|---|
+| SDK для загрузки | Минимум Apple — Xcode 26 и SDK iOS/iPadOS 26. В Codemagic указан Xcode 27.2. Задание сборки без подписи проверяет SDK в готовом `Runner.app`. [Требования Apple](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a/) |
+| 2.1 и 2.3.3, полнота и материалы | В Review Notes описана проверка между двумя устройствами в одной сети. Для карточки предусмотрены снимки работы с передачей. Кадры первого запуска служат для сравнения до и после. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Размеры кадров](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) |
+| 2.5.5, IPv6-only | Открыто. Слушатель и обнаружение в текущей версии работают по IPv4. Для проверки Apple требуется полноценный файловый обмен в IPv6-only LAN. Ограничение указано в материалах карточки и инструкции для ревью. [IPv6-only networks](https://developer.apple.com/support/ipv6/) |
+| 5.1, приватность | Локальное сопряжение и передача файлов, локальный журнал по запросу пользователя. В настройках есть ссылка на политику Ulash. Проверены локализованные строки камеры, локальной сети и фото, настройки Bonjour и декларация required reason API. Перед выпуском владелец сверяет форму App Privacy и ссылки карточки с обновлёнными [материалами](APP_STORE_METADATA.md). [App Privacy](https://developer.apple.com/app-store/app-privacy-details/) · [Privacy manifests](https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest) |
+| 4.8 и 5.1.1(v), вход и аккаунты | Ulash подключает устройства через локальное сопряжение без пользовательских аккаунтов. По проверенным исходникам отдельный вход Apple и удаление аккаунта неприменимы. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| 3.1.1, покупки | В исходниках нет встроенных покупок, подписок и платной разблокировки. Для карточки подготовлено описание бесплатного приложения. [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| Доступность | Проверены основные области касания от 44 pt, пять вкладок при тексте 200% и тёмной теме, а также сценарий обучения с уменьшением движения. Проверка VoiceOver, максимального системного размера на устройствах и фактического iPad share sheet остаётся в матрице приёмки. [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility) |
+
+## Сборка и проверки
+
+- Flutter 3.50.1 / Dart 3.14.0, Linux. `scripts/verify.py` завершился успешно. Анализ ядра и приложения без замечаний. 90 тестов ядра и 65 тестов приложения прошли. Пропущен один опциональный генератор виджетных превью.
+- Передача 256 МиБ по HTTPS с перезапуском получателя. Докачка с 4 718 592 байт, SHA‑256 совпали, временные файлы и резервы очищены после подтверждения передачи.
+- Проверены синтаксис `codemagic.yaml` и shell-шагов, plist и строки разрешений на трёх языках, публичная доступность страниц политики и поддержки, лимиты полей карточки, включая 100 байт UTF-8 для ключевых слов. Выбор номера сборки проверен на предыдущем номере TestFlight, пустом ответе, неверном ответе и ошибке API.
+- [GitHub Actions для PR](https://github.com/sardorcos/ulash/actions/runs/47752155250) и Linux-проверка в [запуске снимков](https://github.com/sardorcos/ulash/actions/runs/47751424273) прошли. Checkout и загрузка артефактов в Verify source обновлены до версий на Node.js 24.
+- [Сборка iOS без подписи](https://github.com/sardorcos/ulash/actions/runs/47751424273/job/146405042051) прошла на Xcode 26.6. Получен `Runner.app` (23,2 МБ), SDK `iphoneos26.5`. В собранном приложении проверены `PrivacyInfo.xcprivacy` и номер сборки 2.
+
+## Скриншоты iOS Simulator
+
+Пробный захват показал, что Simulator со сборкой без подписи не открывал Keychain. Ручная переподпись также не прошла запуск на ARM-раннере. В текущем сценарии используется штатная подпись Xcode для Simulator и проверка видимого экрана обучения перед выгрузкой артефакта. [Повторная съёмка iPhone 6,9″ и iPad 13″](https://github.com/sardorcos/ulash/actions/runs/47753399841).
+
+## TestFlight и выпуск
+
+Текущая среда Linux без настроенного токена Codemagic. Панель Codemagic требует входа в существующий аккаунт. Поэтому в этом запуске не подтверждены доступ к `monetniy-mir-asc`, подпись IPA и загрузка новой сборки. В конфигурации сохранены `submit_to_testflight: false` и `submit_to_app_store: false`. Значение «Что нового» подготовлено в репозитории. Статус карточки можно проверить после входа в App Store Connect.
+
+App Review и Beta App Review не запускались. Владелец подтверждает скриншоты, сведения App Store Connect, экспортные формальности и работу на физических устройствах перед отправкой. [Материалы карточки и «Что нового»](APP_STORE_METADATA.md) · [Матрица устройств](DEVICE_TEST_MATRIX.md) · [TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)
