@@ -19,12 +19,17 @@
 - Flutter 3.50.1 / Dart 3.14.0, Linux. `scripts/verify.py` завершился успешно. Анализ ядра и приложения без замечаний. 90 тестов ядра и 65 тестов приложения прошли. Пропущен один опциональный генератор виджетных превью.
 - Передача 256 МиБ по HTTPS с перезапуском получателя. Докачка с 4 718 592 байт, SHA‑256 совпали, временные файлы и резервы очищены после подтверждения передачи.
 - Проверены синтаксис `codemagic.yaml` и shell-шагов, plist и строки разрешений на трёх языках, публичная доступность страниц политики и поддержки, лимиты полей карточки, включая 100 байт UTF-8 для ключевых слов. Выбор номера сборки проверен на предыдущем номере TestFlight, пустом ответе, неверном ответе и ошибке API.
-- [GitHub Actions для PR](https://github.com/sardorcos/ulash/actions/runs/47752155250) и Linux-проверка в [запуске снимков](https://github.com/sardorcos/ulash/actions/runs/47751424273) прошли. Checkout и загрузка артефактов в Verify source обновлены до версий на Node.js 24.
+- [GitHub Actions для PR](https://github.com/sardorcos/ulash/actions/runs/47753466723) и Linux-проверка в [запуске снимков](https://github.com/sardorcos/ulash/actions/runs/47751424273) прошли. Checkout и загрузка артефактов в Verify source обновлены до версий на Node.js 24.
 - [Сборка iOS без подписи](https://github.com/sardorcos/ulash/actions/runs/47751424273/job/146405042051) прошла на Xcode 26.6. Получен `Runner.app` (23,2 МБ), SDK `iphoneos26.5`. В собранном приложении проверены `PrivacyInfo.xcprivacy` и номер сборки 2.
 
 ## Скриншоты iOS Simulator
 
-Пробный захват показал, что Simulator со сборкой без подписи не открывал Keychain. Ручная переподпись также не прошла запуск на ARM-раннере. В текущем сценарии используется штатная подпись Xcode для Simulator и проверка видимого экрана обучения перед выгрузкой артефакта. [Повторная съёмка iPhone 6,9″ и iPad 13″](https://github.com/sardorcos/ulash/actions/runs/47753399841).
+Первый экран обучения, английский язык, светлая тема. Приложение запущено в iOS Simulator 26.2 с Xcode 26.6 на обеих ревизиях. Сравнение использует `main` (`2567fde`) и изменённую ревизию (`65db600`). Исходники кадров с SHA‑256 находятся в [артефактах GitHub Actions](https://github.com/sardorcos/ulash/actions/runs/47753399841). Для копий PNG в PR удалён полностью непрозрачный альфа-канал. Размеры и значения RGB сохранены.
+
+| Устройство | До | После |
+|---|---|---|
+| iPhone 17 Pro Max, 6,9″, 1320 × 2868 | [Снимок](app-store/screenshots/iphone-6-9-before.png) | [Снимок](app-store/screenshots/iphone-6-9-after.png) |
+| iPad Pro 13″ (M5), 2064 × 2752 | [Снимок](app-store/screenshots/ipad-13-before.png) | [Снимок](app-store/screenshots/ipad-13-after.png) |
 
 ## TestFlight и выпуск
 
