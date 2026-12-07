@@ -50,7 +50,7 @@ Ulash переносит файлы между вашими устройства
 • «Поделиться» и «Сохранить копию» для полученных файлов
 • Русский, узбекский и английский языки, светлая и тёмная темы
 
-Как это работает: откройте Ulash на двух устройствах в одной сети Wi-Fi с IPv4 и без изоляции устройств, на принимающем покажите QR-код, на отправляющем отсканируйте его — и отправляйте файлы. Держите приложение открытым на обоих устройствах во время передачи.
+Как это работает: откройте Ulash на двух устройствах в одной локальной сети Wi-Fi с IPv4 или IPv6 и без изоляции устройств, на принимающем покажите QR-код, на отправляющем отсканируйте его — и отправляйте файлы. Держите приложение открытым на обоих устройствах во время передачи.
 
 ---
 
@@ -76,7 +76,7 @@ Ulash fayllarni qurilmalaringiz orasida mahalliy tarmoq orqali to‘g‘ridan-to
 • Katta fayllar — har bir fayl 10 GB gacha
 • Rus, o‘zbek va ingliz tillari, yorug‘ va qorong‘i mavzu
 
-Ikkala qurilma IPv4 ishlaydigan va qurilmalar bir-biridan ajratilmagan bitta Wi-Fi tarmog‘ida boʻlishi kerak.
+Ikkala qurilma IPv4 yoki IPv6 ishlaydigan va qurilmalar bir-biridan ajratilmagan bitta Wi-Fi tarmog‘ida boʻlishi kerak.
 
 ---
 
@@ -103,7 +103,7 @@ Ulash moves files between your own devices directly over your local network — 
 • Share or save received files anywhere
 • Russian, Uzbek and English, light and dark themes
 
-Both devices need to be on the same IPv4 Wi-Fi network with client isolation disabled.
+Both devices need to be on the same Wi-Fi network with IPv4 or IPv6 and client isolation disabled.
 
 ---
 
@@ -119,13 +119,15 @@ Both devices need to be on the same IPv4 Wi-Fi network with client isolation dis
 
 > Ulash transfers files directly between two of the user's own devices on the same Wi-Fi network. There is no account, server or login, so no demo credentials are needed.
 >
-> To test you need TWO devices on the same Wi-Fi network with IPv4 enabled and Wi-Fi client isolation disabled (for example two iPhones/iPads, or an iPhone plus an Android phone or a Windows PC running Ulash):
+> To test you need TWO devices on the same Wi-Fi network with IPv4 or IPv6 and Wi-Fi client isolation disabled (for example two iPhones/iPads, or an iPhone plus an Android phone or a Windows PC running Ulash):
 > 1. Install Ulash on both devices and open it. Read the quick setup guide, tap “Get started”, and allow "Local Network" access when iOS asks (required to find the other device).
 > 2. On device B open the "Receive" tab and tap "Show invitation" — a QR code appears.
 > 3. On device A open "Devices" → "Scan QR" (or "Enter invitation" and paste the copied text) and scan the code.
 > 4. Device B shows a pairing request with a code; confirm it matches the code shown on device A and tap "Connect".
 > 5. On device A open "Send", tap "Photos & videos" or "Files", choose a file, select device B and tap "Send files".
 > 6. Device B shows the incoming files — tap "Accept files". When the transfer finishes, open the file from "History", or use "Share" / "Save a copy…".
+>
+> For IPv6-only testing, use a Wi-Fi network without IPv4 addresses on that interface. Use the same invitation flow. A local IPv6 address (including a link-local address) is sufficient when the two devices can communicate directly.
 >
 > Camera is used only to scan the pairing QR code. Local network access is used only to find and connect to the user's own devices. The app does not collect any data.
 
