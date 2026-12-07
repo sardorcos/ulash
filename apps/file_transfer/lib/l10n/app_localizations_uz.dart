@@ -141,11 +141,11 @@ class AppLocalizationsUz extends AppLocalizations {
   String get sendEyebrow => 'MAHALLIY UZATISH';
 
   @override
-  String get sendTitle => 'Fayllar — kerakli\nqurilmada.';
+  String get sendTitle => 'Fayllarni yuborish';
 
   @override
   String get sendSubtitle =>
-      'Nima va kimga yuborishni tanlang. Rasm, video va hujjatlar asl sifatida qoladi.';
+      'Rasm, video yoki hujjatlarni tanlang, keyin shu Wi-Fi tarmogʻidagi qurilmani belgilang.';
 
   @override
   String get recipientStep => '2. Qabul qiluvchi';
@@ -161,7 +161,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get connectDeviceHint =>
-      'Ikkinchi qurilmada ilovani oching va uni taklifnoma orqali qoʻshing.';
+      'Ikkinchi qurilmada «Qabul qilish» boʻlimini oching va taklifnomani koʻrsating. Bu qurilmada «Qurilmalar» boʻlimini oching va QR-kodni skanerlang.';
 
   @override
   String get connect => 'Ulash';
@@ -570,6 +570,9 @@ class AppLocalizationsUz extends AppLocalizations {
   String get privacy => 'Maxfiylik';
 
   @override
+  String get privacyPolicy => 'Maxfiylik siyosati';
+
+  @override
   String get privacySummary => 'Akkaunt, bulut, reklama va analitikasiz.';
 
   @override
@@ -837,21 +840,21 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get onbBody1 =>
-      'Rasm, video va hujjatlarni telefondan kompyuterga va aksincha asl sifatida yuboring — bevosita, bulutsiz va roʻyxatdan oʻtmasdan.';
+      'Rasm, video va hujjatlarni telefon, planshet va kompyuter orasida Wi-Fi orqali bevosita uzating. Fayllar asl sifatini saqlaydi.';
 
   @override
-  String get onbTitle2 => 'Bitta Wi-Fi tarmogʻi';
+  String get onbTitle2 => 'Ikkinchi qurilmani ulang';
 
   @override
   String get onbBody2 =>
-      'Qurilmalar bitta tarmoqda boʻlishi kerak. Tizim mahalliy tarmoqqa ruxsat soʻraydi — usiz ilova qurilmalaringizni topa olmaydi.';
+      'Qabul qiluvchi qurilmada «Qabul qilish» boʻlimini oching va taklifnomani koʻrsating. Yuboruvchi qurilmada «Qurilmalar» boʻlimini oching va QR-kodni skanerlang. Ikkala ekrandagi kodlarni solishtiring. Qabul qiluvchi har bir uzatishni tasdiqlaydi.';
 
   @override
-  String get onbTitle3 => 'Faqat sizning roziligingiz bilan';
+  String get onbTitle3 => 'Mahalliy tarmoqqa ruxsat bering';
 
   @override
   String get onbBody3 =>
-      'Yangi qurilma QR-kod va tasdiq orqali ulanadi, har bir kiruvchi uzatishni esa oʻzingiz qabul qilasiz. Maʼlumotlar shifrlanadi.';
+      'Ikkala qurilmani bitta Wi-Fi tarmogʻiga ulang. Tizim soʻraganda, qurilmalarni topish va fayllarni bevosita uzatish uchun Ulash ilovasiga mahalliy tarmoqqa kirish ruxsatini bering.';
 
   @override
   String get skip => 'Oʻtkazib yuborish';

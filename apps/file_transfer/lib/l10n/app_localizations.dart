@@ -337,13 +337,13 @@ abstract class AppLocalizations {
   /// No description provided for @sendTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Файлы — на нужном\nустройстве.'**
+  /// **'Отправить файлы'**
   String get sendTitle;
 
   /// No description provided for @sendSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Выберите, что отправить, и кому. Фото, видео и документы останутся в исходном качестве.'**
+  /// **'Выберите фото, видео или документы, затем укажите устройство в той же сети Wi-Fi.'**
   String get sendSubtitle;
 
   /// No description provided for @recipientStep.
@@ -373,7 +373,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectDeviceHint.
   ///
   /// In ru, this message translates to:
-  /// **'Откройте приложение на втором устройстве и добавьте его по приглашению.'**
+  /// **'На втором устройстве откройте «Получить» и покажите приглашение. Здесь откройте «Устройства» и отсканируйте QR-код.'**
   String get connectDeviceHint;
 
   /// No description provided for @connect.
@@ -1084,6 +1084,12 @@ abstract class AppLocalizations {
   /// **'Конфиденциальность'**
   String get privacy;
 
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Политика конфиденциальности'**
+  String get privacyPolicy;
+
   /// No description provided for @privacySummary.
   ///
   /// In ru, this message translates to:
@@ -1507,31 +1513,31 @@ abstract class AppLocalizations {
   /// No description provided for @onbBody1.
   ///
   /// In ru, this message translates to:
-  /// **'Отправляйте фото, видео и документы с телефона на компьютер и обратно в исходном качестве — напрямую, без облака и без регистрации.'**
+  /// **'Передавайте фото, видео и документы между телефоном, планшетом и компьютером напрямую по Wi-Fi. Файлы сохраняют исходное качество.'**
   String get onbBody1;
 
   /// No description provided for @onbTitle2.
   ///
   /// In ru, this message translates to:
-  /// **'Одна сеть Wi-Fi'**
+  /// **'Подключите второе устройство'**
   String get onbTitle2;
 
   /// No description provided for @onbBody2.
   ///
   /// In ru, this message translates to:
-  /// **'Устройства должны быть в одной сети. Система попросит разрешить доступ к локальной сети — без него приложение не найдёт ваши устройства.'**
+  /// **'На получателе откройте «Получить» и покажите приглашение. На отправителе откройте «Устройства» и отсканируйте QR-код. Сверьте код на обоих экранах. Получатель сам подтверждает каждую передачу.'**
   String get onbBody2;
 
   /// No description provided for @onbTitle3.
   ///
   /// In ru, this message translates to:
-  /// **'Только с вашего согласия'**
+  /// **'Разрешите доступ к локальной сети'**
   String get onbTitle3;
 
   /// No description provided for @onbBody3.
   ///
   /// In ru, this message translates to:
-  /// **'Новое устройство подключается по QR-коду с подтверждением, а каждую входящую передачу вы принимаете сами. Данные шифруются.'**
+  /// **'Подключите оба устройства к одной сети Wi-Fi. Когда появится системный запрос, разрешите Ulash доступ к локальной сети для поиска устройств и прямой передачи файлов.'**
   String get onbBody3;
 
   /// No description provided for @skip.

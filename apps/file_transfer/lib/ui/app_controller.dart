@@ -94,9 +94,12 @@ abstract class AppController extends ChangeNotifier {
       Future.error(UnsupportedError('Deleting is unavailable.'));
   Future<void> clearHistory() =>
       Future.error(UnsupportedError('Clearing history is unavailable.'));
-  Future<void> shareReceivedFile(String transferId, String fileId) =>
-      Future.error(UnsupportedError('Sharing is unavailable.'));
-  Future<void> exportDiagnostics() =>
+  Future<void> shareReceivedFile(
+    String transferId,
+    String fileId, {
+    Rect? origin,
+  }) => Future.error(UnsupportedError('Sharing is unavailable.'));
+  Future<void> exportDiagnostics({Rect? origin}) =>
       Future.error(UnsupportedError('Diagnostics are unavailable.'));
   Future<void> setTemporaryQuota(int bytes) =>
       Future.error(UnsupportedError('Not supported by this adapter.'));

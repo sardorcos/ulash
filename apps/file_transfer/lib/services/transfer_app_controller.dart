@@ -1923,27 +1923,29 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
   }
 
   @override
-  Future<void> shareReceivedFile(String transferId, String fileId) => _guard(
-    () async {
-      final share = _runtime.shareFiles;
-      if (share == null || !transferId.startsWith('in:')) return;
-      final snapshot = _inbox!.status(transferId.substring(3));
-      final file = snapshot.files
-          .where(
-            (item) =>
-                item.fileId == fileId && item.state == core.FileState.committed,
-          )
-          .firstOrNull;
-      if (file == null) {
-        throw const core.StorageException('NOT_FOUND', 'No committed file');
-      }
-      final saved = await _committedFile(file);
-      await _withSystemUi(() => share([saved]));
-    },
-  );
+  Future<void> shareReceivedFile(
+    String transferId,
+    String fileId, {
+    Rect? origin,
+  }) => _guard(() async {
+    final share = _runtime.shareFiles;
+    if (share == null || !transferId.startsWith('in:')) return;
+    final snapshot = _inbox!.status(transferId.substring(3));
+    final file = snapshot.files
+        .where(
+          (item) =>
+              item.fileId == fileId && item.state == core.FileState.committed,
+        )
+        .firstOrNull;
+    if (file == null) {
+      throw const core.StorageException('NOT_FOUND', 'No committed file');
+    }
+    final saved = await _committedFile(file);
+    await _withSystemUi(() => share([saved], origin));
+  });
 
   @override
-  Future<void> exportDiagnostics() => _guard(() async {
+  Future<void> exportDiagnostics({Rect? origin}) => _guard(() async {
     final data = _dataPath;
     if (data == null) return;
     final snapshot = await DiagnosticsLog.instance.exportSnapshot(
@@ -1954,7 +1956,7 @@ class TransferAppController extends AppController with WidgetsBindingObserver {
     }
     final share = _runtime.shareFiles;
     if (share != null) {
-      await _withSystemUi(() => share([snapshot]));
+      await _withSystemUi(() => share([snapshot], origin));
     } else {
       _setStatus(_l.diagnosticsSaved(snapshot.path));
     }

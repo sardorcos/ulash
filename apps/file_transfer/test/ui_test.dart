@@ -41,6 +41,7 @@ class TestController extends AppController {
   String? sentPeer;
   String? pairedText;
   (String, String)? openedFile;
+  (String, String, Rect?)? sharedFile;
   (String, String)? exportedFile;
   List<String>? cleanedFiles;
   List<String>? cleanedIncoming;
@@ -116,6 +117,15 @@ class TestController extends AppController {
   @override
   Future<void> openReceivedFile(String transferId, String fileId) async {
     openedFile = (transferId, fileId);
+  }
+
+  @override
+  Future<void> shareReceivedFile(
+    String transferId,
+    String fileId, {
+    Rect? origin,
+  }) async {
+    sharedFile = (transferId, fileId, origin);
   }
 
   @override
@@ -207,6 +217,28 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large text keeps all mobile pages reachable in dark mode', (
+    tester,
+  ) async {
+    await setSize(tester, const Size(360, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final controller = TestController()..themeMode = ThemeMode.dark;
+    await tester.pumpWidget(FileTransferApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    for (final tab in ['send', 'receive', 'devices', 'history', 'settings']) {
+      final destination = find.byKey(Key('nav-$tab'));
+      expect(
+        tester.getSize(destination).shortestSide,
+        greaterThanOrEqualTo(44),
+      );
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
   });
 
   testWidgets('sending needs a prepared source and a trusted available peer', (
@@ -343,6 +375,7 @@ void main() {
   ) async {
     await setSize(tester, const Size(390, 844));
     final controller = TestController()
+      ..availableCapabilities = const AppCapabilities(share: true)
       ..transfers = [
         TransferItem(
           id: 'package',
@@ -372,6 +405,19 @@ void main() {
     await tester.tap(find.byKey(const Key('received-file-second')));
     await tester.pumpAndSettle();
     expect(controller.openedFile, ('package', 'second'));
+
+    final share = find.byKey(const Key('share-package'));
+    await tester.ensureVisible(share);
+    final expectedCenter = tester.getCenter(share);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('received-file-first')));
+    await tester.pumpAndSettle();
+    expect(controller.sharedFile, (
+      'package',
+      'first',
+      Rect.fromCenter(center: expectedCenter, width: 1, height: 1),
+    ));
     expect(tester.takeException(), isNull);
   });
 

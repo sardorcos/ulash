@@ -12,11 +12,14 @@ ThemeData buildTransferTheme(Brightness brightness) {
     seedColor: turquoise,
     brightness: brightness,
     primary: dark ? const Color(0xFF61D7C8) : turquoise,
+    onPrimary: dark ? const Color(0xFF00201C) : Colors.white,
     surface: dark ? const Color(0xFF13283A) : Colors.white,
     onSurface: dark ? const Color(0xFFE7EFF5) : ink,
   );
   final base = ThemeData(
     useMaterial3: true,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
     colorScheme: scheme,
     brightness: brightness,
     scaffoldBackgroundColor: dark ? const Color(0xFF0B1A28) : mist,
@@ -94,8 +97,8 @@ ThemeData buildTransferTheme(Brightness brightness) {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: scheme.surface,
       indicatorColor: scheme.primaryContainer,
-      labelTextStyle: WidgetStateProperty.all(
-        const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+      labelTextStyle: WidgetStatePropertyAll(
+        base.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
     snackBarTheme: SnackBarThemeData(

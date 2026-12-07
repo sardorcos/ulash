@@ -15,6 +15,11 @@ on:
         type: boolean
         required: false
         default: false
+      ios_screenshots:
+        description: Capture first launch on iPhone 6.9 and iPad 13 before and after the App Store changes
+        type: boolean
+        required: false
+        default: false
       build_windows:
         description: Also compile an unsigned Windows x64 release bundle
         type: boolean
@@ -85,6 +90,38 @@ jobs:
       - name: Compile iOS without signing
         working-directory: apps/file_transfer
         run: flutter --no-version-check build ios --release --no-codesign --no-pub
+
+  ios_screenshots:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios_screenshots
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [before, after]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Keep capture script and select revision
+        run: |
+          cp scripts/capture_ios_launch.sh "$RUNNER_TEMP/"
+          if [ "${{ matrix.revision }}" = before ]; then
+            git fetch --depth=1 origin 2567fdef96dc974ce611e1d75605e3295286847e
+            git checkout --detach FETCH_HEAD
+          fi
+          git rev-parse HEAD
+          xcodebuild -version
+      - name: Install verified Flutter SDK
+        run: python3 scripts/install_flutter_ci.py --destination "${{ runner.temp }}/transfer-sdk"
+      - name: Build and capture the running app
+        working-directory: apps/file_transfer
+        run: bash "$RUNNER_TEMP/capture_ios_launch.sh" "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots-${{ matrix.revision }}
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: error
 
   windows_unsigned:
     if: github.event_name == 'workflow_dispatch' && inputs.build_windows

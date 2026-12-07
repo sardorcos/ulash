@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import 'app_controller.dart';
+import 'ui_format.dart';
 
 /// First launch: explains what the app does and why the system will ask for
 /// local network access, before that prompt appears.
@@ -24,8 +25,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<(IconData, String, String)> get _steps => [
     (Icons.swap_horiz_rounded, l.onbTitle1, l.onbBody1),
-    (Icons.wifi_rounded, l.onbTitle2, l.onbBody2),
-    (Icons.verified_user_outlined, l.onbTitle3, l.onbBody3),
+    (Icons.qr_code_rounded, l.onbTitle2, l.onbBody2),
+    (Icons.wifi_rounded, l.onbTitle3, l.onbBody3),
   ];
 
   @override
@@ -34,17 +35,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  Future<void> _goTo(int page) => _pages.animateToPage(
+    page,
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 280),
+    curve: Curves.easeOutCubic,
+  );
+
   Future<void> _next() async {
+    if (_finishing) return;
     if (_page < _steps.length - 1) {
-      await _pages.nextPage(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-      );
+      await _goTo(_page + 1);
       return;
     }
     setState(() => _finishing = true);
-    await widget.controller.completeOnboarding();
-    if (mounted) setState(() => _finishing = false);
+    try {
+      await widget.controller.completeOnboarding();
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
   }
 
   @override
@@ -60,19 +70,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               child: Column(
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      key: const Key('onboarding-skip'),
-                      onPressed: _finishing || last
-                          ? null
-                          : () => _pages.animateToPage(
-                              _steps.length - 1,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            ),
-                      child: Text(last ? '' : l.skip),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Ulash',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      if (!last)
+                        TextButton(
+                          key: const Key('onboarding-skip'),
+                          onPressed: _finishing
+                              ? null
+                              : () => _goTo(_steps.length - 1),
+                          child: Text(l.skip),
+                        ),
+                    ],
                   ),
                   Expanded(
                     child: PageView.builder(
@@ -81,46 +95,59 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       onPageChanged: (value) => setState(() => _page = value),
                       itemBuilder: (context, index) {
                         final (icon, title, body) = _steps[index];
-                        return SingleChildScrollView(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 40),
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 112,
-                                  height: 112,
-                                  decoration: BoxDecoration(
-                                    color: scheme.primaryContainer,
-                                    borderRadius: BorderRadius.circular(32),
-                                  ),
-                                  child: Icon(
-                                    icon,
-                                    size: 56,
-                                    color: scheme.onPrimaryContainer,
+                        return LayoutBuilder(
+                          builder: (context, viewport) => SingleChildScrollView(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 24, 4, 16),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: (viewport.maxHeight - 40).clamp(
+                                    0.0,
+                                    double.infinity,
                                   ),
                                 ),
-                                const SizedBox(height: 36),
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    title,
-                                    textAlign: TextAlign.center,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineSmall,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  body,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodyLarge
-                                      ?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                        height: 1.45,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 88,
+                                      height: 88,
+                                      decoration: BoxDecoration(
+                                        color: scheme.primaryContainer,
+                                        borderRadius: BorderRadius.circular(24),
                                       ),
+                                      child: Icon(
+                                        icon,
+                                        size: 44,
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 24),
+                                    Semantics(
+                                      header: true,
+                                      child: Text(
+                                        title,
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .headlineSmall,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      body,
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            height: 1.45,
+                                          ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         );
@@ -128,27 +155,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                   Semantics(
-                    label: l.onbStep(_page + 1, _steps.length),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < _steps.length; i++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            width: i == _page ? 22 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: i == _page
-                                  ? scheme.primary
-                                  : scheme.outlineVariant,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                      ],
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        l.onbStep(_page + 1, _steps.length),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
@@ -196,6 +212,7 @@ class _StartupIssueScreenState extends State<StartupIssueScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.resetKeysQuestion),
         content: Text(l.resetKeysStartupBody),
         actions: [
@@ -211,13 +228,14 @@ class _StartupIssueScreenState extends State<StartupIssueScreen> {
         ],
       ),
     );
-    if (accepted == true) await _run(c.resetDeviceKeys);
+    if (accepted == true && mounted) await _run(c.resetDeviceKeys);
   }
 
   Future<void> _confirmRepair() async {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.repairQuestion),
         content: Text(l.repairBody),
         actions: [
@@ -233,7 +251,7 @@ class _StartupIssueScreenState extends State<StartupIssueScreen> {
         ],
       ),
     );
-    if (accepted == true) await _run(c.repairStorage);
+    if (accepted == true && mounted) await _run(c.repairStorage);
   }
 
   @override
@@ -293,7 +311,8 @@ class _StartupIssueScreenState extends State<StartupIssueScreen> {
                         ),
                       ),
                     ],
-                    if (c.startupIssue == StartupIssue.journal && c.canRepairStorage) ...[
+                    if (c.startupIssue == StartupIssue.journal &&
+                        c.canRepairStorage) ...[
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,
@@ -306,9 +325,14 @@ class _StartupIssueScreenState extends State<StartupIssueScreen> {
                     ],
                     if (c.capabilities.diagnostics) ...[
                       const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () => _run(c.exportDiagnostics),
-                        child: Text(l.sendDiagnostics),
+                      Builder(
+                        builder: (context) => TextButton(
+                          onPressed: () {
+                            final origin = shareOrigin(context);
+                            _run(() => c.exportDiagnostics(origin: origin));
+                          },
+                          child: Text(l.sendDiagnostics),
+                        ),
                       ),
                     ],
                   ],

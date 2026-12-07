@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show Locale, PlatformDispatcher;
+import 'dart:ui' show Locale, PlatformDispatcher, Rect;
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -101,9 +101,12 @@ class AppRuntime {
     listenBackgroundExpiry: (onExpired) =>
         PlatformStorage.onBackgroundTaskExpired((_) => onExpired()),
     shareFiles: Platform.isAndroid || Platform.isIOS
-        ? (files) async {
+        ? (files, origin) async {
             await SharePlus.instance.share(
-              ShareParams(files: [for (final file in files) XFile(file.path)]),
+              ShareParams(
+                files: [for (final file in files) XFile(file.path)],
+                sharePositionOrigin: origin,
+              ),
             );
           }
         : null,
@@ -140,9 +143,10 @@ class AppRuntime {
   final Duration backgroundGrace;
   final Future<Directory> Function()? temporaryDirectory;
   final bool requireOnboarding;
+
   /// The system photo/video picker is available (iOS/Android).
   final bool mediaPicker;
-  final Future<void> Function(List<File> files)? shareFiles;
+  final Future<void> Function(List<File> files, Rect? origin)? shareFiles;
   final Future<bool> Function(Directory directory)? excludeFromBackup;
 
   /// Registers a callback for the OS ending the background grace period early.
