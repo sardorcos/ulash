@@ -33,7 +33,7 @@
 
 **Promotional text (170):** Отправляйте фото, видео и документы с iPhone на компьютер и обратно в исходном качестве — напрямую по Wi-Fi, без облака и регистрации.
 
-**Keywords (100):** передать,файлы,wifi,компьютер,windows,android,фото,видео,обмен,локальная сеть,qr
+**Keywords (100 байт):** файлы,передача,wifi,фото,видео,документ,обмен,компьютер
 
 **Description:**
 
@@ -60,7 +60,7 @@ Ulash переносит файлы между вашими устройства
 
 **Promotional text:** Rasm, video va hujjatlarni iPhone’dan kompyuterga va aksincha asl sifatida yuboring — Wi-Fi orqali to‘g‘ridan-to‘g‘ri, bulutsiz va ro‘yxatdan o‘tmasdan.
 
-**Keywords:** fayl,yuborish,wifi,kompyuter,windows,android,rasm,video,almashish,mahalliy tarmoq,qr
+**Keywords (100 байт):** fayl,yuborish,wifi,rasm,video,almashish,mahalliy tarmoq,hujjat
 
 **Description:**
 
@@ -84,7 +84,7 @@ Ulash fayllarni qurilmalaringiz orasida mahalliy tarmoq orqali to‘g‘ridan-to
 
 **Promotional text:** Send photos, videos and documents from iPhone to your computer and back in original quality — directly over Wi-Fi, no cloud, no sign-up.
 
-**Keywords:** file transfer,wifi,send files,pc,windows,android,photos,videos,share,local network,qr
+**Keywords (100 байт):** file transfer,wifi,send files,photos,videos,share,local network,documents
 
 **Description:**
 

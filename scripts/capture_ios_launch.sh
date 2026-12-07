@@ -35,7 +35,7 @@ sys.exit("No matching iOS simulator: " + pattern)
   xcrun simctl ui "$device" appearance light
   xcrun simctl status_bar "$device" override --time '9:41' \
     --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active \
-    --cellularBars 4 --batteryState unplugged --batteryLevel 100
+    --cellularBars 4 --batteryState discharging --batteryLevel 100
   xcrun simctl install "$device" "$app"
   xcrun simctl launch "$device" "$bundle_id" -AppleLanguages '(en)' -AppleLocale en_US
   # Allow Flutter and the on-device secure store to initialize on a clean boot.
