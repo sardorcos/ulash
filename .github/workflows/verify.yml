@@ -25,6 +25,11 @@ on:
         type: boolean
         required: false
         default: false
+      ios_transfer_screenshots:
+        description: Capture Transfer on the medium Dynamic Island iPhone and iPad 13 after onboarding
+        type: boolean
+        required: false
+        default: false
       ios_screenshot_runner:
         description: GitHub-hosted macOS runner for iOS Simulator screenshots
         type: choice
@@ -161,6 +166,29 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-screenshots-${{ matrix.revision }}
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: error
+
+  ios_transfer_screenshots:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios_transfer_screenshots
+    runs-on: ${{ inputs.ios_screenshot_runner || 'macos-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone-medium, ipad-13]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Flutter SDK
+        run: python3 scripts/install_flutter_ci.py --destination "${{ runner.temp }}/transfer-sdk"
+      - name: Capture Transfer in iOS Simulator
+        working-directory: apps/file_transfer
+        run: bash ../../scripts/capture_ios_launch.sh "$RUNNER_TEMP/screenshots" "${{ matrix.device }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-transfer-${{ matrix.device }}
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: error
 
