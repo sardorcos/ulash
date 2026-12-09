@@ -140,11 +140,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendEyebrow => 'LOCAL TRANSFER';
 
   @override
-  String get sendTitle => 'Files, on the right\ndevice.';
+  String get sendTitle => 'Send files';
 
   @override
   String get sendSubtitle =>
-      'Choose what to send and to whom. Photos, videos and documents keep their original quality.';
+      'Choose photos, videos or documents, then select a device on the same Wi-Fi network.';
 
   @override
   String get recipientStep => '2. Recipient';
@@ -160,7 +160,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectDeviceHint =>
-      'Open the app on your other device and add it with an invitation.';
+      'On the other device, open Receive and show an invitation. On this device, open Devices and scan its QR code.';
 
   @override
   String get connect => 'Connect';
@@ -567,6 +567,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacy => 'Privacy';
 
   @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
   String get privacySummary => 'No accounts, cloud, ads or analytics.';
 
   @override
@@ -832,21 +835,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onbBody1 =>
-      'Send photos, videos and documents from phone to computer and back in original quality — directly, with no cloud and no sign-up.';
+      'Send photos, videos and documents between phones, tablets and computers over Wi-Fi. Files keep their original quality.';
 
   @override
-  String get onbTitle2 => 'One Wi-Fi network';
+  String get onbTitle2 => 'Connect your other device';
 
   @override
   String get onbBody2 =>
-      'Your devices need to be on the same network. The system will ask to allow local network access — without it the app cannot find your devices.';
+      'On the receiving device, open Receive and show an invitation. On the sending device, open Devices and scan the QR code. Compare the code on both screens. The receiver approves each transfer.';
 
   @override
-  String get onbTitle3 => 'Only with your consent';
+  String get onbTitle3 => 'Allow local network access';
 
   @override
   String get onbBody3 =>
-      'A new device connects with a QR code and your approval, and you accept every incoming transfer yourself. Data is encrypted.';
+      'Connect both devices to the same Wi-Fi network. When prompted, allow Ulash to access the local network so it can find your devices and transfer files directly.';
 
   @override
   String get skip => 'Skip';

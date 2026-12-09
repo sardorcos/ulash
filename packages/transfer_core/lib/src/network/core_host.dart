@@ -57,11 +57,12 @@ final class CoreHost {
   int get port => _server?.port ?? (throw StateError('Host is not started'));
   Uri get endpoint {
     final server = _server ?? (throw StateError('Host is not started'));
-    final address = server.address.isLoopback
-        ? server.address.address
-        : (server.address.address == '0.0.0.0'
-              ? '127.0.0.1'
-              : server.address.address);
+    final bound = server.address;
+    final address = bound == InternetAddress.anyIPv6
+        ? InternetAddress.loopbackIPv6.address
+        : bound == InternetAddress.anyIPv4
+        ? InternetAddress.loopbackIPv4.address
+        : bound.address;
     return Uri(scheme: 'https', host: address, port: server.port);
   }
 
@@ -74,6 +75,7 @@ final class CoreHost {
       address ?? InternetAddress.loopbackIPv4,
       port,
       identity.serverContext(),
+      v6Only: false, // IPv6 wildcard also accepts IPv4 on a dual-stack host.
     );
     server.autoCompress = false;
     server.idleTimeout = const Duration(seconds: 30);

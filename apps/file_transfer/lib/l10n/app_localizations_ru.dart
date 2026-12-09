@@ -142,11 +142,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sendEyebrow => 'ЛОКАЛЬНАЯ ПЕРЕДАЧА';
 
   @override
-  String get sendTitle => 'Файлы — на нужном\nустройстве.';
+  String get sendTitle => 'Отправить файлы';
 
   @override
   String get sendSubtitle =>
-      'Выберите, что отправить, и кому. Фото, видео и документы останутся в исходном качестве.';
+      'Выберите фото, видео или документы, затем укажите устройство в той же сети Wi-Fi.';
 
   @override
   String get recipientStep => '2. Получатель';
@@ -162,7 +162,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get connectDeviceHint =>
-      'Откройте приложение на втором устройстве и добавьте его по приглашению.';
+      'На втором устройстве откройте «Получить» и покажите приглашение. Здесь откройте «Устройства» и отсканируйте QR-код.';
 
   @override
   String get connect => 'Подключить';
@@ -571,6 +571,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get privacy => 'Конфиденциальность';
 
   @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
   String get privacySummary => 'Без аккаунтов, облака, рекламы и аналитики.';
 
   @override
@@ -837,21 +840,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onbBody1 =>
-      'Отправляйте фото, видео и документы с телефона на компьютер и обратно в исходном качестве — напрямую, без облака и без регистрации.';
+      'Передавайте фото, видео и документы между телефоном, планшетом и компьютером напрямую по Wi-Fi. Файлы сохраняют исходное качество.';
 
   @override
-  String get onbTitle2 => 'Одна сеть Wi-Fi';
+  String get onbTitle2 => 'Подключите второе устройство';
 
   @override
   String get onbBody2 =>
-      'Устройства должны быть в одной сети. Система попросит разрешить доступ к локальной сети — без него приложение не найдёт ваши устройства.';
+      'На получателе откройте «Получить» и покажите приглашение. На отправителе откройте «Устройства» и отсканируйте QR-код. Сверьте код на обоих экранах. Получатель сам подтверждает каждую передачу.';
 
   @override
-  String get onbTitle3 => 'Только с вашего согласия';
+  String get onbTitle3 => 'Разрешите доступ к локальной сети';
 
   @override
   String get onbBody3 =>
-      'Новое устройство подключается по QR-коду с подтверждением, а каждую входящую передачу вы принимаете сами. Данные шифруются.';
+      'Подключите оба устройства к одной сети Wi-Fi. Когда появится системный запрос, разрешите Ulash доступ к локальной сети для поиска устройств и прямой передачи файлов.';
 
   @override
   String get skip => 'Пропустить';

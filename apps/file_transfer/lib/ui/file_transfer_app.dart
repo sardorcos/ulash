@@ -6,6 +6,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import 'app_controller.dart';
@@ -216,6 +217,7 @@ class _TransferShellState extends State<_TransferShell> {
                 ),
               ),
         body: SafeArea(
+          bottom: rail,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -228,8 +230,11 @@ class _TransferShellState extends State<_TransferShell> {
                     Expanded(
                       child: SingleChildScrollView(
                         key: PageStorageKey('page-$_tab'),
-                        padding: EdgeInsets.all(
+                        padding: EdgeInsets.fromLTRB(
                           constraints.maxWidth < 480 ? 16 : 28,
+                          constraints.maxWidth < 480 ? 20 : 28,
+                          constraints.maxWidth < 480 ? 16 : 28,
+                          32,
                         ),
                         child: Align(
                           alignment: Alignment.topCenter,
@@ -311,7 +316,6 @@ class _TransferShellState extends State<_TransferShell> {
                                   3 => _historyPage(),
                                   _ => _settingsPage(),
                                 },
-                                const SizedBox(height: 32),
                               ],
                             ),
                           ),
@@ -389,7 +393,7 @@ class _TransferShellState extends State<_TransferShell> {
                       onTap: () => setState(() => _tab = index),
                       child: Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: expanded ? 16 : 16,
+                          horizontal: 16,
                           vertical: 16,
                         ),
                         child: Row(
@@ -485,13 +489,15 @@ class _TransferShellState extends State<_TransferShell> {
       color: Theme.of(context).colorScheme.surface,
       border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
     ),
-    padding: EdgeInsets.symmetric(horizontal: rail ? 30 : 20, vertical: 18),
+    padding: EdgeInsets.symmetric(horizontal: rail ? 28 : 16, vertical: 10),
     child: Row(
       children: [
         if (!rail) ...[const _BrandMark(size: 34), const SizedBox(width: 12)],
         Expanded(
           child: Text(
-            rail ? _labels[_tab] : 'Ulash',
+            rail || MediaQuery.textScalerOf(context).scale(14) >= 21
+                ? _labels[_tab]
+                : 'Ulash',
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
@@ -582,7 +588,8 @@ class _TransferShellState extends State<_TransferShell> {
                 ],
               ),
             );
-            if (size.maxWidth >= 760) {
+            if (size.maxWidth >= 760 &&
+                MediaQuery.textScalerOf(context).scale(14) < 21) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1365,13 +1372,14 @@ class _TransferShellState extends State<_TransferShell> {
     }
   }
 
-  Future<void> _shareReceived(TransferItem item) async {
+  Future<void> _shareReceived(TransferItem item, BuildContext anchor) async {
     if (item.receivedFiles.isEmpty) return;
     final fileId = item.receivedFiles.length == 1
         ? item.receivedFiles.single.id
         : await _chooseReceivedFile(item, l.shareFile);
-    if (fileId != null && mounted) {
-      await _run(() => c.shareReceivedFile(item.id, fileId));
+    if (fileId != null && mounted && anchor.mounted) {
+      final origin = shareOrigin(anchor);
+      await _run(() => c.shareReceivedFile(item.id, fileId, origin: origin));
     }
   }
 
@@ -1624,11 +1632,13 @@ class _TransferShellState extends State<_TransferShell> {
                 if (item.canOpen &&
                     c.capabilities.share &&
                     item.receivedFiles.isNotEmpty)
-                  TextButton.icon(
-                    key: Key('share-${item.id}'),
-                    onPressed: () => _shareReceived(item),
-                    icon: const Icon(Icons.ios_share_rounded, size: 18),
-                    label: Text(l.share),
+                  Builder(
+                    builder: (context) => TextButton.icon(
+                      key: Key('share-${item.id}'),
+                      onPressed: () => _shareReceived(item, context),
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      label: Text(l.share),
+                    ),
                   ),
                 if (item.canDelete)
                   TextButton.icon(
@@ -1787,10 +1797,17 @@ class _TransferShellState extends State<_TransferShell> {
                 icon: Icons.bug_report_outlined,
                 title: l.diagnosticsLog,
                 subtitle: l.diagnosticsHint,
-                action: TextButton(
-                  key: const Key('share-diagnostics'),
-                  onPressed: c.isBusy ? null : () => _run(c.exportDiagnostics),
-                  child: Text(l.navSend),
+                action: Builder(
+                  builder: (context) => TextButton(
+                    key: const Key('share-diagnostics'),
+                    onPressed: c.isBusy
+                        ? null
+                        : () {
+                            final origin = shareOrigin(context);
+                            _run(() => c.exportDiagnostics(origin: origin));
+                          },
+                    child: Text(l.share),
+                  ),
                 ),
               ),
             ],
@@ -1824,9 +1841,41 @@ class _TransferShellState extends State<_TransferShell> {
   Future<void> _showPrivacy() => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: Text(l.privacy),
-      content: SingleChildScrollView(child: Text(l.privacyBody)),
+      content: Text(l.privacyBody),
       actions: [
+        TextButton(
+          onPressed: () async {
+            final uri = Uri.https(
+              'github.com',
+              '/sardorcos/ulash/blob/main/docs/PRIVACY_POLICY.md',
+            );
+            try {
+              if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                return;
+              }
+            } catch (_) {
+              // Keep the address available if a browser cannot be opened.
+            }
+            if (!context.mounted) return;
+            await showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                scrollable: true,
+                title: Text(l.privacyPolicy),
+                content: SelectableText(uri.toString()),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(l.close),
+                  ),
+                ],
+              ),
+            );
+          },
+          child: Text(l.privacyPolicy),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(l.close),
@@ -2566,10 +2615,13 @@ class _PageIntro extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 12),
-      Text(
-        title,
-        style: Theme.of(context).textTheme.displaySmall?.copyWith(
-          fontSize: MediaQuery.sizeOf(context).width < 480 ? 29 : 36,
+      Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: Theme.of(context).textTheme.displaySmall?.copyWith(
+            fontSize: MediaQuery.sizeOf(context).width < 480 ? 29 : 36,
+          ),
         ),
       ),
       const SizedBox(height: 12),
@@ -3007,6 +3059,18 @@ class _StatusPill extends StatelessWidget {
     final ready = networkState == NetworkState.ready;
     final scheme = Theme.of(context).colorScheme;
     final color = ready ? scheme.primary : scheme.onSurfaceVariant;
+    final label = _networkLabel(context.l10n, networkState);
+    final icon = Icon(
+      ready ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+      size: 18,
+      color: color,
+    );
+    if (MediaQuery.textScalerOf(context).scale(14) >= 21) {
+      return Tooltip(
+        message: label,
+        child: SizedBox(width: 48, height: 48, child: Center(child: icon)),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -3016,15 +3080,11 @@ class _StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            ready ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-            size: 15,
-            color: color,
-          ),
+          icon,
           const SizedBox(width: 7),
           Flexible(
             child: Text(
-              _networkLabel(context.l10n, networkState),
+              label,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,

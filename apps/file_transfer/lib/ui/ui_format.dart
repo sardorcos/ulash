@@ -1,3 +1,5 @@
+// ignore: deprecated_member_use
+import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
@@ -68,4 +70,11 @@ String formatDate(
   return '${pad(local.day)}.${pad(local.month)}.${local.year} · '
       '${pad(local.hour)}:${pad(local.minute)}'
       '${includeSeconds ? ':${pad(local.second)}' : ''}';
+}
+
+/// Anchors the iPad share popover at the action that opened it.
+Rect shareOrigin(BuildContext context) {
+  final box = context.findRenderObject()! as RenderBox;
+  final center = box.localToGlobal(box.size.center(Offset.zero));
+  return Rect.fromCenter(center: center, width: 1, height: 1);
 }

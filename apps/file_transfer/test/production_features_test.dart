@@ -152,6 +152,36 @@ void main() {
     expect(ranked, isNot(contains('169.254.10.1')));
   });
 
+  test(
+    'LAN and DNS-SD candidates preserve both families and portable IPv6 zones',
+    () {
+      final ranked = rankLanAddresses([
+        ('en0', '192.168.1.4'),
+        ('en0', '10.0.0.4'),
+        ('en0', 'fd12::4'),
+        ('en0', 'fe80::4%en0'),
+        ('en0', '::ffff:192.168.1.4'),
+        ('en0', '::'),
+        ('en0', 'ff02::1'),
+        ('utun3', 'fd34::4'),
+      ]);
+      expect(ranked, ['192.168.1.4', '10.0.0.4', 'fd12::4', 'fe80::4']);
+      expect(invitationAddresses(ranked).take(3).toList(), [
+        '192.168.1.4',
+        'fd12::4',
+        'fe80::4',
+      ]);
+      expect(
+        discoveryAddresses(['fe80::4%12', 'fd12::4', '192.168.1.4', 'fe80::4']),
+        ['192.168.1.4', 'fd12::4', 'fe80::4'],
+      );
+      expect(discoveryAddresses(['fe80::4%en0']), ['fe80::4']);
+      expect(discoveryAddresses(['169.254.2.4', '192.168.1.4%4']), [
+        '169.254.2.4',
+      ]);
+    },
+  );
+
   test('diagnostics never record paths, addresses or tokens', () async {
     final dir = await Directory.systemTemp.createTemp('ulash-diag-');
     try {

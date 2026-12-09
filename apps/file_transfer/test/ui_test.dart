@@ -37,10 +37,20 @@ class TestController extends AppController {
   @override
   StorageOverview? storageOverview;
 
+  @override
+  bool needsOnboarding = false;
+
+  @override
+  Future<void> completeOnboarding() async {
+    needsOnboarding = false;
+    notifyListeners();
+  }
+
   int chooseCount = 0;
   String? sentPeer;
   String? pairedText;
   (String, String)? openedFile;
+  (String, String, Rect?)? sharedFile;
   (String, String)? exportedFile;
   List<String>? cleanedFiles;
   List<String>? cleanedIncoming;
@@ -116,6 +126,15 @@ class TestController extends AppController {
   @override
   Future<void> openReceivedFile(String transferId, String fileId) async {
     openedFile = (transferId, fileId);
+  }
+
+  @override
+  Future<void> shareReceivedFile(
+    String transferId,
+    String fileId, {
+    Rect? origin,
+  }) async {
+    sharedFile = (transferId, fileId, origin);
   }
 
   @override
@@ -206,6 +225,57 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.8;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large text keeps all mobile pages reachable in dark mode', (
+    tester,
+  ) async {
+    await setSize(tester, const Size(360, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final controller = TestController()..themeMode = ThemeMode.dark;
+    await tester.pumpWidget(FileTransferApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    for (final tab in ['send', 'receive', 'devices', 'history', 'settings']) {
+      final destination = find.byKey(Key('nav-$tab'));
+      expect(
+        tester.getSize(destination).shortestSide,
+        greaterThanOrEqualTo(44),
+      );
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  });
+
+  testWidgets('first run works with reduced motion and 200% text', (
+    tester,
+  ) async {
+    await setSize(tester, const Size(360, 640));
+    final dispatcher = tester.platformDispatcher;
+    dispatcher.textScaleFactorTestValue = 2;
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    addTearDown(dispatcher.clearTextScaleFactorTestValue);
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    final controller = TestController()..needsOnboarding = true;
+    await tester.pumpWidget(FileTransferApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    final skip = find.byKey(const Key('onboarding-skip'));
+    expect(tester.getSize(skip).shortestSide, greaterThanOrEqualTo(44));
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    expect(find.text('Разрешите доступ к локальной сети'), findsOneWidget);
+    expect(controller.needsOnboarding, isTrue);
+    final next = find.byKey(const Key('onboarding-next'));
+    expect(tester.getSize(next).shortestSide, greaterThanOrEqualTo(44));
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(controller.needsOnboarding, isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -343,6 +413,7 @@ void main() {
   ) async {
     await setSize(tester, const Size(390, 844));
     final controller = TestController()
+      ..availableCapabilities = const AppCapabilities(share: true)
       ..transfers = [
         TransferItem(
           id: 'package',
@@ -372,6 +443,24 @@ void main() {
     await tester.tap(find.byKey(const Key('received-file-second')));
     await tester.pumpAndSettle();
     expect(controller.openedFile, ('package', 'second'));
+
+    final share = find.byKey(const Key('share-package'));
+    await tester.ensureVisible(share);
+    final expectedCenter = tester.getCenter(share);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Первый.pdf'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.sharedFile, (
+      'package',
+      'first',
+      Rect.fromCenter(center: expectedCenter, width: 1, height: 1),
+    ));
     expect(tester.takeException(), isNull);
   });
 

@@ -57,8 +57,7 @@ Workflow `.github/workflows/testflight.yml` собирает подписанн�
 4. Primary Language: **Russian**.
 5. Bundle ID: `uz.ulash.app`.
 6. SKU: любой внутренний код, например `ulash-ios`.
-7. User Access: **Full Access**.
-8. После создания откройте **App Information** и скопируйте **Apple ID** — это число вида `6740000000`. Оно нужно в шаге 4.
+7. Настройте доступ по списку участников, которым нужна карточка.
 
 ## 3. Ключ App Store Connect API
 
@@ -69,24 +68,9 @@ Workflow `.github/workflows/testflight.yml` собирает подписанн�
 
 ## 4. Codemagic
 
-1. Зарегистрируйтесь на https://codemagic.io и подключите репозиторий с этим проектом (GitHub, GitLab или Bitbucket). При добавлении приложения выберите конфигурацию **codemagic.yaml**.
-2. **Teams → Integrations → Developer Portal → Connect / Manage keys → Add key**:
-   - Name: **`Ulash App Store Connect`** — точно так же, как в `codemagic.yaml`;
-   - Issuer ID, Key ID и файл `.p8` из шага 3.
-3. **Ключ для сертификата дистрибуции.** Один постоянный ключ не даёт Codemagic создавать новый сертификат при каждой сборке. Apple допускает лишь несколько сертификатов дистрибуции.
-   - Сгенерируйте ключ на своём компьютере:
+Ulash уже подключён к Codemagic с конфигурацией `codemagic.yaml`. Workflow `ios-testflight` использует существующие интеграцию `monetniy-mir-asc` и группу `shared_signing` с защищённым `CERTIFICATE_PRIVATE_KEY`. Карточку Ulash workflow находит по идентификатору `uz.ulash.app`. Перед запуском проверьте доступ к этой карточке и наличие профиля App Store. Ключи и настройки доступа управляются владельцем в аккаунтах Apple и Codemagic.
 
-     ```bash
-     ssh-keygen -t rsa -b 2048 -m PEM -f ulash_cert_key -q -N ""
-     ```
-
-   - В Codemagic: приложение → **Environment variables** → добавьте переменную `CERTIFICATE_PRIVATE_KEY`:
-     - значение — **всё содержимое** файла `ulash_cert_key`, включая строки BEGIN/END;
-     - группа — **`ios_signing_key`**;
-     - отметьте **Secure**.
-   - Храните файл `ulash_cert_key` в надёжном месте. Не добавляйте его в репозиторий.
-4. В `codemagic.yaml` замените `APP_STORE_APPLE_ID: "0000000000"` числом из шага 2.8 и закоммитьте. Пока стоит заглушка, сборка остановится на шаге «Check placeholders».
-5. В разделе `publishing.email` замените `release@example.com` на свой адрес.
+Для сборки без подписи запустите GitHub Actions → Verify source с параметром `build_ios`. Параметр `ios_screenshots` сохраняет скриншоты первого запуска на iPhone 6,9″ и iPad 13″ в iOS Simulator для исходной и выбранной ревизий.
 
 ## 5. Первая сборка в TestFlight
 
@@ -96,15 +80,13 @@ Workflow `.github/workflows/testflight.yml` собирает подписанн�
    - получение или создание сертификата и provisioning profile;
    - `flutter build ipa` с версией из `pubspec.yaml`;
    - загрузка в App Store Connect.
-3. Номер сборки вычисляется автоматически: последний номер в App Store Connect + 1.
+3. Номер сборки равен последнему номеру TestFlight плюс один или номеру из `pubspec.yaml`, если он больше. Ошибка запроса к TestFlight останавливает сборку.
 4. Через 5–30 минут после загрузки Apple обработает сборку. Она появится в **TestFlight**.
 5. **Внутреннее тестирование** (до 100 участников вашей команды App Store Connect, без проверки Apple):
    - TestFlight → **Internal Testing** → **+** → создайте группу;
    - добавьте тестировщиков и выберите сборку;
    - тестировщики устанавливают приложение через TestFlight на iPhone.
-6. **Внешнее тестирование** (по ссылке, до 10 000 человек) требует проверки Beta App Review:
-   - заполните **Test Information**: описание, контактный e-mail, инструкцию «что тестировать»;
-   - в `codemagic.yaml` установите `submit_to_testflight: true` и укажите `beta_groups`.
+6. Workflow только загружает сборку. App Review и Beta App Review запускает владелец отдельно после проверки материалов.
 
 ### Подсказка для проверяющих Apple
 
@@ -126,8 +108,8 @@ Workflow `.github/workflows/testflight.yml` собирает подписанн�
 
 - **App Privacy** (App Store Connect → App Privacy): **Data Not Collected**.
   - Приложение не использует аналитику, рекламу, аккаунты или облако. Файлы передаются только напрямую между устройствами пользователя.
-  - Отчёты о сбоях Apple, на которые пользователь соглашается в системных настройках, не считаются сбором данных разработчиком.
-- **Privacy Policy URL** обязателен. Опубликуйте страницу политики, например на GitHub Pages или своём сайте, и укажите ссылку в App Information.
+  - Ulash не подключает стороннюю систему сбора отчётов о сбоях. Сверьте ответы App Privacy с фактическими интеграциями сборки.
+- Укажите **Privacy Policy URL** и **Support URL** из [материалов карточки](APP_STORE_METADATA.md). Проверьте, что политика доступна без входа и содержит актуальный контакт поддержки.
 - Если позже будет добавлен сторонний сервис отчётов о сбоях, обновите App Privacy и `PrivacyInfo.xcprivacy` **до** выпуска.
 
 ## 8. Google Play (workflow `android-internal`)

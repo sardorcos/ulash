@@ -1,17 +1,7 @@
 # Codemagic CI/CD for Ulash. Setup steps: docs/RELEASE.md.
 #
-# Before the first run (once, in the Codemagic UI):
-#   1. Teams → Integrations → Developer Portal → add an App Store Connect API
-#      key (role "App Manager") and name it exactly "Ulash App Store Connect"
-#      (or change `integrations.app_store_connect` below).
-#   2. App → Environment variables → group "ios_signing_key" with the secret
-#      CERTIFICATE_PRIVATE_KEY (an RSA private key in PEM format; see
-#      docs/RELEASE.md). Reusing one key prevents a new distribution
-#      certificate from being created on every build.
-#   3. Replace APP_STORE_APPLE_ID with the numeric "Apple ID" of the app
-#      (App Store Connect → App Information).
-#
-# Both workflows start manually (no `triggering` section).
+# iOS uses the monetniy-mir-asc integration for upload and Codemagic's
+# uploaded App Store signing identities. Start manually.
 
 definitions:
   flutter_version: &flutter_version
@@ -44,10 +34,11 @@ workflows:
       app_store_connect: monetniy-mir-asc
     environment:
       <<: *flutter_version
-      xcode: latest
+      xcode: 27.2
       cocoapods: default
-      groups:
-        - shared_signing # CERTIFICATE_PRIVATE_KEY (secure, shared key)
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: uz.ulash.app
       vars:
         BUNDLE_ID: uz.ulash.app
     cache:
@@ -55,17 +46,8 @@ workflows:
         - $HOME/.pub-cache
         - $HOME/Library/Caches/CocoaPods
     scripts:
-      # Full analysis and tests run on every push in GitHub Actions (Linux);
-      # here the analyzer guards the exact commit being shipped.
-      - name: Analyze
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR/packages/transfer_core"
-          dart pub get --enforce-lockfile
-          dart analyze --fatal-infos
-          cd "$CM_BUILD_DIR/apps/file_transfer"
-          flutter --no-version-check pub get --enforce-lockfile
-          flutter --no-version-check analyze --no-pub
+      - *core_tests
+      - *app_tests
       - name: Find the App Store Connect app
         script: |
           set -euo pipefail
@@ -77,41 +59,28 @@ workflows:
           fi
           echo "App Store Connect app id: $APP_ID"
           echo "APP_STORE_APPLE_ID=$APP_ID" >> "$CM_ENV"
-      # Signing: the shared Apple Distribution certificate key
-      # (CERTIFICATE_PRIVATE_KEY in group shared_signing). fetch-signing-files
-      # finds the certificate for that key, or creates it once, and creates
-      # the App Store profile for uz.ulash.app via the integration's API key.
-      # No development certificate is used.
-      - name: Set up keychain
-        script: keychain initialize
-      - name: Fetch App Store signing files
-        script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --strict-match-identifier \
-            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
-            --create
-      - name: Install certificates and profiles
-        script: |
-          keychain add-certificates
-          xcode-project use-profiles
+      - name: Apply App Store provisioning profile
+        script: xcode-project use-profiles --project "$CM_BUILD_DIR/apps/file_transfer/ios/Runner.xcodeproj"
       - name: Build IPA
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR/apps/file_transfer"
-          # Marketing version comes from pubspec.yaml (version: X.Y.Z+N).
-          BUILD_NAME=$(grep -E '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/')
-          # The first upload has no builds yet; any API error is printed.
-          if ! LATEST=$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID"); then
-            echo "No previous build number found; using a timestamp." >&2
-            LATEST=0
+          VERSION=$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+).*/\1/p' pubspec.yaml)
+          BUILD_NAME=${VERSION%+*}
+          BUILD_FLOOR=${VERSION##*+}
+          if [[ ! "$BUILD_FLOOR" =~ ^[1-9][0-9]*$ || "$BUILD_NAME" == "$VERSION" ]]; then
+            echo "Expected version: X.Y.Z+N in pubspec.yaml" >&2
+            exit 1
           fi
-          case "$LATEST" in ''|*[!0-9]*) LATEST=0 ;; esac
-          # A UTC timestamp floor (yyDDDHHMM) keeps numbers increasing even if
-          # the lookup failed, so an upload can never be a duplicate.
-          STAMP=$(date -u +%y%j%H%M | sed 's/^0*//')
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" \
+            --platform IOS --pre-release-version "$BUILD_NAME")
+          LATEST=${LATEST:-0}
+          if [[ ! "$LATEST" =~ ^(0|[1-9][0-9]*)$ ]]; then
+            echo "Unexpected TestFlight build number: $LATEST" >&2
+            exit 1
+          fi
           BUILD_NUMBER=$((LATEST + 1))
-          if [ "$STAMP" -gt "$BUILD_NUMBER" ]; then BUILD_NUMBER=$STAMP; fi
+          if [ "$BUILD_FLOOR" -gt "$BUILD_NUMBER" ]; then BUILD_NUMBER=$BUILD_FLOOR; fi
           echo "Building $BUILD_NAME ($BUILD_NUMBER)"
           flutter --no-version-check build ipa --release --no-pub \
             --build-name="$BUILD_NAME" \
@@ -127,11 +96,7 @@ workflows:
         auth: integration
         # Upload only: the build appears in TestFlight for INTERNAL testers
         # after Apple finishes processing (no Beta App Review needed).
-        # For external testers, fill in "Test Information" in App Store
-        # Connect first, then set submit_to_testflight: true and list groups.
         submit_to_testflight: false
-        # beta_groups:
-        #   - External testers
         submit_to_app_store: false
 
   android-internal:
