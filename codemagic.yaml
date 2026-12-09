@@ -1,7 +1,7 @@
 # Codemagic CI/CD for Ulash. Setup steps: docs/RELEASE.md.
 #
-# iOS uses the existing team integration monetniy-mir-asc and shared_signing
-# secret group. The app is resolved by the exact bundle ID. Start manually.
+# iOS uses the monetniy-mir-asc integration for upload and Codemagic's
+# uploaded App Store signing identities. Start manually.
 
 definitions:
   flutter_version: &flutter_version
@@ -36,8 +36,9 @@ workflows:
       <<: *flutter_version
       xcode: 27.2
       cocoapods: default
-      groups:
-        - shared_signing # CERTIFICATE_PRIVATE_KEY (secure, shared key)
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: uz.ulash.app
       vars:
         BUNDLE_ID: uz.ulash.app
     cache:
@@ -58,24 +59,8 @@ workflows:
           fi
           echo "App Store Connect app id: $APP_ID"
           echo "APP_STORE_APPLE_ID=$APP_ID" >> "$CM_ENV"
-      # Signing: the shared Apple Distribution certificate key
-      # (CERTIFICATE_PRIVATE_KEY in group shared_signing). fetch-signing-files
-      # finds the certificate for that key, or creates it once, and creates
-      # the App Store profile for uz.ulash.app via the integration's API key.
-      # No development certificate is used.
-      - name: Set up keychain
-        script: keychain initialize
-      - name: Fetch App Store signing files
-        script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --strict-match-identifier \
-            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
-            --create
-      - name: Install certificates and profiles
-        script: |
-          keychain add-certificates
-          xcode-project use-profiles
+      - name: Apply App Store provisioning profile
+        script: xcode-project use-profiles --project "$CM_BUILD_DIR/apps/file_transfer/ios/Runner.xcodeproj"
       - name: Build IPA
         script: |
           set -euo pipefail
