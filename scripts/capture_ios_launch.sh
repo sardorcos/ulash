@@ -56,7 +56,7 @@ capture_transfer() {
     if [[ -n "$data_directory" && -f "$data_directory/tmp/ulash-transfer-screen-ready" ]]; then
       xcrun simctl io "$device" screenshot "$png"
       screen=$("$scratch/read-screen" "$png")
-      if [[ "$screen" == *"Choose files"* && "$screen" != *"Apple Intelligence"* ]]; then
+      if [[ "$screen" == *"Send files"* && "$screen" != *"Apple Intelligence"* ]]; then
         touch "$data_directory/tmp/ulash-transfer-screen-captured"
         if wait "$test_pid"; then
           test_pid=

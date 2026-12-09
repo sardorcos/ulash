@@ -21,7 +21,7 @@ void main() {
       final next = find.byKey(const Key('onboarding-next'));
       await tester.ensureVisible(next);
       await tester.tap(next);
-      await waitForWidget(tester, find.text('Choose files'));
+      await waitForWidget(tester, find.byKey(const Key('choose-files')));
       await tester.pump(const Duration(seconds: 1));
 
       final temporary = Directory.systemTemp.path;
